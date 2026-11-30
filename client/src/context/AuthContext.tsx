@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { authApi } from '../api/auth';
-import { NetworkError, UNAUTHORIZED_EVENT } from '../api/client';
+import { ApiError, UNAUTHORIZED_EVENT } from '../api/client';
 import type { User } from '../types';
 import { AuthContext } from './authContextValue';
 import { API_CACHE, PHOTO_CACHE } from '../offline/cacheNames';
@@ -50,14 +50,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!next) forgetOfflineData();
   }, []);
 
-  // On start up ask the API who we are. If we are offline, trust the cached profile.
+  // On start up ask the API who we are. If it cannot answer (offline, or the server is
+  // having trouble) trust the cached profile. Only a real 401 means signed out, because
+  // signing out also deletes changes that are still waiting to be sent.
   useEffect(() => {
     authApi
       .session()
       .then(updateUser)
       .catch((err) => {
-        if (err instanceof NetworkError) setUser(readCachedUser());
-        else updateUser(null);
+        if (err instanceof ApiError && err.status === 401) updateUser(null);
+        else setUser(readCachedUser());
       })
       .finally(() => setLoading(false));
   }, [updateUser]);
