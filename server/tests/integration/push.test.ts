@@ -141,5 +141,9 @@ describe('reminder job', () => {
       .post('/api/jobs/reminders')
       .set('x-cron-secret', process.env.CRON_SECRET!);
     expect(ok.body).toEqual({ reminded: 0 });
+
+    // the health check shows when reminders last ran
+    const health = await request(app).get('/api/health');
+    expect(Date.now() - Date.parse(health.body.lastReminderRun)).toBeLessThan(60_000);
   });
 });

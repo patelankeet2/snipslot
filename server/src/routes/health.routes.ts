@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { database } from '../config/db';
+import { reminderJob } from '../container';
 
 const router = Router();
 
@@ -14,6 +15,7 @@ router.get('/', async (_req, res) => {
     uptime: Math.round(process.uptime()),
     database: healthy ? 'connected' : 'disconnected',
     replicaSet,
+    lastReminderRun: reminderJob.lastRunAt,
   });
 });
 

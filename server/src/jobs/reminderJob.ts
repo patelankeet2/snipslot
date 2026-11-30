@@ -9,6 +9,9 @@ import { logger } from '../utils/logger';
 // and announces a reminder for each one. Safe to run as often as we like:
 // each booking is marked as reminded at the moment it is picked up.
 export class ReminderJob {
+  // shown in the health check, so a scheduler that stops calling us is easy to notice
+  lastRunAt: Date | null = null;
+
   constructor(
     private readonly bookings: BookingRepository,
     private readonly settings: SettingsRepository,
@@ -27,12 +30,14 @@ export class ReminderJob {
       booking = await this.bookings.claimDueReminder(now, until);
     }
 
+    this.lastRunAt = new Date();
     if (reminded > 0) logger.info(`Reminder job sent ${reminded} reminder(s)`);
     return { reminded };
   }
 
-  // Local / single server: run every 5 minutes inside this process.
-  // On Render's free plan the server sleeps, so production calls POST /api/jobs/reminders instead.
+  // Runs every 5 minutes inside this process, when ENABLE_CRON is true.
+  // Render's free plan sleeps when idle, so production also needs an uptime monitor
+  // calling /api/health every 10 minutes to keep this timer alive.
   schedule() {
     cron.schedule('*/5 * * * *', () => {
       this.run().catch((err) =>

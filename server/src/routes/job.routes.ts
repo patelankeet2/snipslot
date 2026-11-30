@@ -17,7 +17,7 @@ const requireCronSecret: RequestHandler = (req, _res, next) => {
   next();
 };
 
-// Called every few minutes by a scheduled GitHub Action in production
+// Manual trigger, also called by a GitHub Action as a fallback for the timer
 router.post('/reminders', requireCronSecret, async (_req, res) => {
   const result = await reminderJob.run();
   res.json(result);
