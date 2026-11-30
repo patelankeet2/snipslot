@@ -113,7 +113,7 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 - The owner gets a push when a customer books, moves or cancels. Customers get a reminder before their appointment (60 minutes by default).
 - Booking changes are published as events (`booking.created`, `booking.rescheduled`, `booking.cancelled`, `booking.reminder`). A listener turns them into notifications, so the booking code does not know about push at all.
 - Subscriptions that the browser has dropped (404 or 410 from the push service) are deleted automatically.
-- Locally the reminder job runs every 5 minutes inside the server (`ENABLE_CRON=true`). In production a scheduled job calls `POST /api/jobs/reminders` with the `x-cron-secret` header.
+- Locally the reminder job runs every 5 minutes inside the server (`ENABLE_CRON=true`). Production uses the same timer. Because the free Render plan sleeps when idle, an uptime monitor calls `/api/health` every 10 minutes to keep it running. `lastReminderRun` in the health response shows when the job last ran.
 - Turn notifications on from the Profile page. On iPhone, push only works after the app has been added to the home screen.
 
 ## Photos on AWS S3
@@ -155,7 +155,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs lint, type checks, tests with c
 | Web app | Vercel (root `client`) | `vercel.json` forwards `/api/*` to Render, so the browser only ever talks to one site and the session cookie stays first party |
 | Database | MongoDB Atlas M0 on AWS Sydney | 3 node replica set |
 | Photos | AWS S3 (`public/` readable, IAM user limited to that folder) | |
-| Reminders | GitHub Actions every 10 minutes calls `POST /api/jobs/reminders` | Also keeps the free API awake |
+| Reminders | Timer inside the API (`ENABLE_CRON=true`), kept awake by an uptime monitor | GitHub Actions calls `POST /api/jobs/reminders` as a fallback, but its schedule is often hours late |
 | Backups | GitHub Actions nightly `mongodump` to a private S3 bucket | Lifecycle rule removes copies after 30 days |
 
 `vercel.json` also sets security headers, including a Content Security Policy that only allows our own scripts, Google Sign-In, Google Fonts and our S3 photos.

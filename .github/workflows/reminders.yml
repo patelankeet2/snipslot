@@ -1,8 +1,7 @@
 name: Appointment reminders
 
-# Render's free plan puts the API to sleep when idle, so an in-process timer
-# cannot be trusted. GitHub calls the reminder endpoint instead, which also
-# keeps the API awake during the day.
+# Fallback only. GitHub delays and skips scheduled runs (this one has been hours apart),
+# so the timer inside the API is the main trigger and an uptime monitor keeps it awake.
 on:
   schedule:
     - cron: '*/10 * * * *'
