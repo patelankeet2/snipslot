@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { authService } from '../container';
 import { SESSION_COOKIE, sessionCookieOptions } from '../config/cookies';
 import { logger } from '../utils/logger';
+import { AppError } from '../utils/AppError';
 import { readToken } from '../middleware/auth';
 import { verifySessionToken } from '../utils/jwt';
 
@@ -21,15 +22,26 @@ export async function session(req: Request, res: Response) {
   const token = readToken(req);
   if (!token) return res.json({ user: null });
 
-  try {
-    const { sub } = verifySessionToken(token);
-    const user = await authService.getUser(sub);
-    return res.json({ user });
-  } catch {
-    // expired or invalid cookie: clear it so the browser stops sending it
+  // expired or invalid cookie: clear it so the browser stops sending it
+  const signedOut = () => {
     const { maxAge: _maxAge, ...clearOptions } = sessionCookieOptions;
     res.clearCookie(SESSION_COOKIE, clearOptions);
     return res.json({ user: null });
+  };
+
+  let userId: string;
+  try {
+    userId = verifySessionToken(token).sub;
+  } catch {
+    return signedOut();
+  }
+
+  try {
+    return res.json({ user: await authService.getUser(userId) });
+  } catch (err) {
+    // the account is gone; anything else (eg the database is down) is not a sign out
+    if (err instanceof AppError && err.statusCode === 401) return signedOut();
+    throw err;
   }
 }
 

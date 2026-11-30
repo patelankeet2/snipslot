@@ -1,6 +1,7 @@
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
+import { authService } from '../../src/container';
 import { AuthService } from '../../src/services/AuthService';
 import { UserRepository } from '../../src/repositories/UserRepository';
 import type { GoogleProfile, TokenVerifier } from '../../src/services/GoogleTokenVerifier';
@@ -86,6 +87,19 @@ describe('auth routes', () => {
       .set('Cookie', 'snipslot_session=garbage');
     expect(res.body).toEqual({ user: null });
     expect(res.headers['set-cookie'][0]).toMatch(/snipslot_session=;/);
+  });
+
+  it('session keeps the cookie when the database is the problem', async () => {
+    const { token } = await createUser('customer');
+    const outage = Object.assign(new Error('no primary'), { name: 'MongoServerSelectionError' });
+    vi.spyOn(authService, 'getUser').mockRejectedValueOnce(outage);
+
+    const res = await request(app)
+      .get('/api/auth/session')
+      .set('Cookie', `snipslot_session=${token}`);
+    expect(res.status).toBe(503);
+    expect(res.headers['set-cookie']).toBeUndefined();
+    vi.restoreAllMocks();
   });
 
   it('/me needs a session (401) and works with a Bearer token', async () => {
