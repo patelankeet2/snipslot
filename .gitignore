@@ -5,6 +5,8 @@ node_modules/
 dist/
 dev-dist/
 coverage/
+playwright-report/
+test-results/
 
 # env files (only the example files are committed)
 .env

@@ -2,6 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// the browser tests point this at their own API
+const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:4000';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -53,7 +56,7 @@ export default defineConfig({
     // forward API calls to Express so the browser sees one origin (cookies just work)
     proxy: {
       '/api': {
-        target: 'http://localhost:4000',
+        target: apiTarget,
         changeOrigin: true,
       },
     },
@@ -64,7 +67,7 @@ export default defineConfig({
     headers: { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' },
     proxy: {
       '/api': {
-        target: 'http://localhost:4000',
+        target: apiTarget,
         changeOrigin: true,
       },
     },

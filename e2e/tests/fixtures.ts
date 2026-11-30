@@ -1,0 +1,99 @@
+import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
+
+const CONTROL = 'http://localhost:4101';
+
+interface Person {
+  id: string;
+  token: string;
+}
+
+interface Shop {
+  aroha: Person;
+  tane: Person;
+  owner: Person;
+  fadeId: string;
+  jordanId: string;
+}
+
+interface Fixtures {
+  shop: Shop;
+  // opens the app in a separate browser profile, already signed in
+  openAs: (who: 'aroha' | 'tane' | 'owner') => Promise<Page>;
+}
+
+export const test = base.extend<Fixtures>({
+  shop: async ({ request }, use) => {
+    const res = await request.post(`${CONTROL}/reset`);
+    expect(res.ok()).toBe(true);
+    await use(await res.json());
+  },
+
+  openAs: async ({ browser, contextOptions, shop }, use) => {
+    const contexts: BrowserContext[] = [];
+    await use(async (who) => {
+      const context = await browser.newContext(contextOptions);
+      contexts.push(context);
+      // never depend on Google being reachable
+      await context.route(/google(apis)?\.com|gstatic\.com/, (route) => route.abort());
+      await context.addCookies([
+        {
+          name: 'snipslot_session',
+          value: shop[who].token,
+          domain: 'localhost',
+          path: '/',
+          httpOnly: true,
+          sameSite: 'Lax',
+        },
+      ]);
+      const page = await context.newPage();
+      await page.goto('/');
+      return page;
+    });
+    for (const context of contexts) await context.close();
+  },
+});
+
+export { expect };
+
+// Booking steps 1 to 3 for a 45 minute fade with Jordan
+export async function pickSlot(page: Page, time: string) {
+  await page.getByRole('button', { name: /Skin Fade/ }).click();
+  await page.getByRole('button', { name: /Jordan/ }).click();
+  await pickDayAndTime(page, time);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your booking' })).toBeVisible();
+}
+
+// Uses the last open day in the strip, so every time on it is still ahead
+// whatever time of day the tests run
+export async function pickDayAndTime(page: Page, time: string) {
+  const days = page.getByRole('radiogroup', { name: 'Choose a day' });
+  await days.getByRole('radio', { disabled: false }).last().click();
+  await page.getByRole('radio', { name: time, exact: true }).click();
+}
+
+export async function book(page: Page, time: string) {
+  await pickSlot(page, time);
+  await page.getByRole('button', { name: 'Confirm booking' }).click();
+  await expect(page.getByRole('heading', { name: 'You are booked in' })).toBeVisible();
+}
+
+// The bookings as the API sees them, to check more than what is on the screen
+export async function bookingsOf(page: Page, scope: 'upcoming' | 'past') {
+  const res = await page.request.get(`/api/bookings/mine?scope=${scope}`);
+  expect(res.ok()).toBe(true);
+  return (await res.json()).bookings as { id: string; status: string; start: string }[];
+}
+
+export async function addBookingToday(page: Page, shop: Shop) {
+  const { fadeId, jordanId, aroha } = shop;
+  const res = await page.request.post(`${CONTROL}/booking-today`, {
+    data: { customerId: aroha.id, fadeId, jordanId },
+  });
+  expect(res.ok()).toBe(true);
+}
+
+// offline only works once the service worker is in charge of the page
+export async function waitForServiceWorker(page: Page) {
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller));
+}
