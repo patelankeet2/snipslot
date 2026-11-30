@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose, { type ClientSession } from 'mongoose';
 import { env } from './env';
 import { logger } from '../utils/logger';
 
@@ -64,6 +64,17 @@ class Database {
 
   async disconnect() {
     await mongoose.disconnect();
+  }
+
+  // Run several writes as one unit: all of them happen or none do.
+  // The driver repeats the work if another transaction got in the way.
+  transaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
+    return mongoose.connection.withSession((session) =>
+      session.withTransaction(() => work(session), {
+        readConcern: { level: 'snapshot' },
+        writeConcern: { w: 'majority' },
+      }),
+    );
   }
 
   // Used by the health check to show the replica set we are running on

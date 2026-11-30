@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { Types } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import type { BookingRepository } from '../repositories/BookingRepository';
 import type { SettingsRepository } from '../repositories/SettingsRepository';
 import type { ServiceRepository } from '../repositories/ServiceRepository';
@@ -7,6 +7,7 @@ import type { BarberRepository } from '../repositories/BarberRepository';
 import type { BookingDoc } from '../models/Booking';
 import type { Role } from '../models/User';
 import type { BookingCreateInput, BookingRescheduleInput } from '../validators/booking.schemas';
+import { database } from '../config/db';
 import { AppError } from '../utils/AppError';
 import { dayRange, todayIn } from '../utils/time';
 import { computeSlots } from '../utils/slots';
@@ -82,6 +83,32 @@ export class BookingService {
     return { service, barber, start: new Date(match.start), end: new Date(match.end) };
   }
 
+  // The free slot check above reads first and writes later, so another request can slip
+  // in between. This checks again while holding the barber, then writes in one transaction.
+  private async writeWithBarberHeld<T>(
+    barberId: string,
+    start: Date,
+    end: Date,
+    write: (session: ClientSession) => Promise<T>,
+    excludeId?: string,
+  ) {
+    const taken = () => AppError.conflict('Someone just booked that time. Please pick another.');
+    try {
+      return await database.transaction(async (session) => {
+        if (!(await this.barbers.lockForBooking(barberId, session))) {
+          throw AppError.notFound('Barber not found');
+        }
+        const clash = await this.bookings.findOverlapping(barberId, start, end, session, excludeId);
+        if (clash) throw taken();
+        return write(session);
+      });
+    } catch (err) {
+      // the unique index is still there as a second guard
+      if (isDuplicateKey(err)) throw taken();
+      throw err;
+    }
+  }
+
   // ---------- customer actions ----------
 
   async create(customerId: string, input: BookingCreateInput) {
@@ -91,27 +118,24 @@ export class BookingService {
       input.start,
     );
 
-    try {
-      const booking = await this.bookings.create({
-        customer: new Types.ObjectId(customerId),
-        barber: barber._id,
-        service: service._id,
-        start,
-        end,
-        priceAtBooking: service.price,
-        notes: input.notes,
-      });
-      const detailed = await this.withDetails(booking);
-      // let listeners (eg push to the owner) react without the booking code knowing about them
-      bookingEvents.emit('booking.created', toEventData(detailed, 'customer'));
-      return detailed;
-    } catch (err) {
-      // two people pressed "book" for the same slot at the same moment;
-      // the unique index lets only one of them through
-      if (isDuplicateKey(err))
-        throw AppError.conflict('Someone just booked that time. Please pick another.');
-      throw err;
-    }
+    const booking = await this.writeWithBarberHeld(barber.id, start, end, (session) =>
+      this.bookings.createInSession(
+        {
+          customer: new Types.ObjectId(customerId),
+          barber: barber._id,
+          service: service._id,
+          start,
+          end,
+          priceAtBooking: service.price,
+          notes: input.notes,
+        },
+        session,
+      ),
+    );
+    const detailed = await this.withDetails(booking);
+    // let listeners (eg push to the owner) react without the booking code knowing about them
+    bookingEvents.emit('booking.created', toEventData(detailed, 'customer'));
+    return detailed;
   }
 
   listForCustomer(customerId: string, scope: 'upcoming' | 'past') {
@@ -137,15 +161,21 @@ export class BookingService {
 
     const previousStart = booking.start;
     // a new time means a new reminder
-    booking.set({ barber: barber._id, start, end, reminderSent: false });
-    try {
-      await booking.save();
-    } catch (err) {
-      if (isDuplicateKey(err))
-        throw AppError.conflict('Someone just booked that time. Please pick another.');
-      throw err;
-    }
-    const detailed = await this.withDetails(booking);
+    const moved = await this.writeWithBarberHeld(
+      barber.id,
+      start,
+      end,
+      async (session) =>
+        this.assertStillBooked(
+          await this.bookings.updateIfBooked(
+            id,
+            { barber: barber._id, start, end, reminderSent: false },
+            session,
+          ),
+        ),
+      booking.id,
+    );
+    const detailed = await this.withDetails(moved);
     bookingEvents.emit('booking.rescheduled', {
       ...toEventData(detailed, actor.role),
       previousStart,
@@ -158,10 +188,10 @@ export class BookingService {
     const booking = await this.findOwned(id, actor);
     this.assertChangeable(booking);
 
-    booking.status = 'cancelled';
-    booking.cancelledAt = new Date();
-    await booking.save();
-    const detailed = await this.withDetails(booking);
+    const cancelled = this.assertStillBooked(
+      await this.bookings.updateIfBooked(id, { status: 'cancelled', cancelledAt: new Date() }),
+    );
+    const detailed = await this.withDetails(cancelled);
     bookingEvents.emit('booking.cancelled', toEventData(detailed, actor.role));
     return detailed;
   }
@@ -192,9 +222,8 @@ export class BookingService {
       throw AppError.badRequest('You can only update bookings from today or earlier');
     }
 
-    booking.status = status;
-    await booking.save();
-    return this.withDetails(booking);
+    const updated = this.assertStillBooked(await this.bookings.updateIfBooked(id, { status }));
+    return this.withDetails(updated);
   }
 
   // ---------- helpers ----------
@@ -216,6 +245,12 @@ export class BookingService {
     if (booking.start <= new Date()) {
       throw AppError.badRequest('This appointment has already started');
     }
+  }
+
+  // the booking was active when we read it, but may have changed since
+  private assertStillBooked(booking: BookingDoc | null) {
+    if (!booking) throw AppError.conflict('This booking was just changed. Please refresh.');
+    return booking;
   }
 
   private withDetails(booking: BookingDoc) {

@@ -8,6 +8,8 @@ export interface IBarber {
   // 0 = Sunday ... 6 = Saturday, same as JavaScript's getDay()
   workingDays: number[];
   active: boolean;
+  // raised inside every booking transaction, see BarberRepository.lockForBooking
+  bookingLock?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,6 +24,7 @@ const barberSchema = new Schema<IBarber>(
       default: [1, 2, 3, 4, 5],
     },
     active: { type: Boolean, default: true },
+    bookingLock: { type: Number, select: false },
   },
   { timestamps: true, toJSON: jsonOptions },
 );

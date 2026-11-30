@@ -127,6 +127,81 @@ describe('booking an appointment', () => {
   });
 });
 
+describe('requests that arrive at the same moment', () => {
+  it('lets only one of several overlapping bookings through', async () => {
+    const { fade, jordan, slots } = await setup();
+    // 10:00, 10:15 and 10:30 all overlap for a 45 minute cut, but start at different times
+    const customers = await Promise.all([1, 2, 3].map(() => createUser('customer')));
+    const results = await Promise.all(
+      customers.map((c, i) =>
+        book(c.auth, { serviceId: fade.id, barberId: jordan.id, start: slots[4 + i].start }),
+      ),
+    );
+
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+    expect(await BookingModel.countDocuments({ status: 'booked' })).toBe(1);
+  });
+
+  it('still accepts back to back bookings and a different barber', async () => {
+    const { fade, jordan, mia, slots } = await setup();
+    const customers = await Promise.all([1, 2, 3].map(() => createUser('customer')));
+    const results = await Promise.all([
+      book(customers[0].auth, { serviceId: fade.id, barberId: jordan.id, start: slots[4].start }),
+      book(customers[1].auth, { serviceId: fade.id, barberId: jordan.id, start: slots[7].start }),
+      book(customers[2].auth, { serviceId: fade.id, barberId: mia.id, start: slots[4].start }),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([201, 201, 201]);
+  });
+
+  it('lets only one of two overlapping moves through', async () => {
+    const { fade, jordan, slots } = await setup();
+    const [a, b] = await Promise.all([createUser('customer'), createUser('customer')]);
+    const first = await book(a.auth, {
+      serviceId: fade.id,
+      barberId: jordan.id,
+      start: slots[0].start,
+    });
+    const second = await book(b.auth, {
+      serviceId: fade.id,
+      barberId: jordan.id,
+      start: slots[3].start,
+    });
+
+    const results = await Promise.all([
+      request(app)
+        .put(`/api/bookings/${first.body.booking.id}`)
+        .set(a.auth)
+        .send({ start: slots[12].start }),
+      request(app)
+        .put(`/api/bookings/${second.body.booking.id}`)
+        .set(b.auth)
+        .send({ start: slots[13].start }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
+  it('cancels a booking once when the button is pressed twice', async () => {
+    const { fade, jordan, customer, slots } = await setup();
+    const created = await book(customer.auth, {
+      serviceId: fade.id,
+      barberId: jordan.id,
+      start: slots[0].start,
+    });
+    const cancel = () =>
+      request(app).delete(`/api/bookings/${created.body.booking.id}`).set(customer.auth);
+    const results = await Promise.all([cancel(), cancel()]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
+  it('does not leak the internal lock counter', async () => {
+    const { fade, jordan, customer, slots } = await setup();
+    await book(customer.auth, { serviceId: fade.id, barberId: jordan.id, start: slots[0].start });
+    const res = await request(app).get(`/api/barbers/${jordan.id}`).set(customer.auth);
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toContain('bookingLock');
+  });
+});
+
 describe('managing your own bookings', () => {
   async function booked() {
     const ctx = await setup();

@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import { BaseRepository } from './BaseRepository';
 import { BookingModel, type IBooking } from '../models/Booking';
 
@@ -9,14 +9,38 @@ export class BookingRepository extends BaseRepository<IBooking> {
 
   // Two time ranges overlap when each one starts before the other ends.
   // excludeId lets a reschedule ignore the booking that is being moved.
-  findOverlapping(barberId: string, start: Date, end: Date, excludeId?: string) {
-    return this.model.findOne({
-      barber: new Types.ObjectId(barberId),
-      status: 'booked',
-      start: { $lt: end },
-      end: { $gt: start },
-      ...(excludeId ? { _id: { $ne: new Types.ObjectId(excludeId) } } : {}),
-    });
+  findOverlapping(
+    barberId: string,
+    start: Date,
+    end: Date,
+    session: ClientSession,
+    excludeId?: string,
+  ) {
+    return this.model
+      .findOne({
+        barber: new Types.ObjectId(barberId),
+        status: 'booked',
+        start: { $lt: end },
+        end: { $gt: start },
+        ...(excludeId ? { _id: { $ne: new Types.ObjectId(excludeId) } } : {}),
+      })
+      .session(session);
+  }
+
+  async createInSession(data: Partial<IBooking>, session: ClientSession) {
+    // create() only accepts a session when it is given an array
+    const [booking] = await this.model.create([data], { session });
+    return booking;
+  }
+
+  // Only changes a booking that is still active, checked in the same step as the write.
+  // Returns null if someone else cancelled or finished it first.
+  updateIfBooked(id: string, changes: Partial<IBooking>, session: ClientSession | null = null) {
+    return this.model.findOneAndUpdate(
+      { _id: new Types.ObjectId(id), status: 'booked' },
+      { $set: changes },
+      { returnDocument: 'after', runValidators: true, session },
+    );
   }
 
   // upcoming = still booked and not finished yet, past = everything else
