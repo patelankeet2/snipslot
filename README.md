@@ -133,6 +133,8 @@ cd server && npm test            # unit and API tests, in-memory MongoDB
 cd server && npm run test:coverage
 cd client && npm test            # utilities, offline queue, API client and components
 cd client && npm run test:coverage
+cd e2e && npm ci && npx playwright install chromium   # once
+cd e2e && npm test               # whole app in a real browser (run npm ci in server and client first)
 ```
 
 - Server tests use `mongodb-memory-server`, so they never touch the real database. Google, the push service and S3 are replaced with fakes in the tests.
