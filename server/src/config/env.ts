@@ -25,7 +25,7 @@ const envSchema = z.object({
   VAPID_SUBJECT: z
     .string()
     .regex(/^(mailto:|https:)/, 'VAPID_SUBJECT must start with mailto: or https:'),
-  // run the reminder job inside this process (local dev); production uses the HTTP trigger
+  // run the reminder job on a timer inside this process, locally and in production
   ENABLE_CRON: z.enum(['true', 'false']).default('false'),
   CRON_SECRET: z.string().min(16, 'CRON_SECRET must be at least 16 characters'),
   // S3 photo uploads. Optional: without them the app works, uploads just answer 503.
