@@ -1,7 +1,8 @@
-import { Schema, model, type HydratedDocument } from 'mongoose';
+import { Schema, Types, model, type HydratedDocument } from 'mongoose';
 import { jsonOptions } from './schemaOptions';
 
 export interface IBarber {
+  shopId?: Types.ObjectId;
   name: string;
   bio?: string;
   photoUrl?: string;
@@ -16,6 +17,8 @@ export interface IBarber {
 
 const barberSchema = new Schema<IBarber>(
   {
+    // which shop this belongs to; optional until the live data has been moved
+    shopId: { type: Schema.Types.ObjectId, ref: 'Shop' },
     name: { type: String, required: true, trim: true, maxlength: 60 },
     bio: { type: String, trim: true, maxlength: 300 },
     photoUrl: { type: String },

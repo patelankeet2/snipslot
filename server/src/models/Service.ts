@@ -1,7 +1,8 @@
-import { Schema, model, type HydratedDocument } from 'mongoose';
+import { Schema, Types, model, type HydratedDocument } from 'mongoose';
 import { jsonOptions } from './schemaOptions';
 
 export interface IService {
+  shopId?: Types.ObjectId;
   name: string;
   description?: string;
   durationMin: number;
@@ -16,6 +17,8 @@ export interface IService {
 
 const serviceSchema = new Schema<IService>(
   {
+    // which shop this belongs to; optional until the live data has been moved
+    shopId: { type: Schema.Types.ObjectId, ref: 'Shop' },
     name: { type: String, required: true, trim: true, maxlength: 60 },
     description: { type: String, trim: true, maxlength: 300 },
     // slots move in 5 minute steps so durations have to line up with that

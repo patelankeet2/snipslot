@@ -21,7 +21,7 @@ export interface IShopSettings {
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-const openingHoursSchema = new Schema<IOpeningHours>(
+export const openingHoursSchema = new Schema<IOpeningHours>(
   {
     day: { type: Number, required: true, min: 0, max: 6 },
     open: { type: String, required: true, match: TIME },

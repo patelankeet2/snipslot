@@ -1,3 +1,4 @@
+import { FIRST_SHOP_SLUG, ShopModel } from '../models/Shop';
 import { ShopSettingsModel, type IOpeningHours, type IShopSettings } from '../models/ShopSettings';
 
 // Mon to Fri 9 to 6, Sat 9 to 4, closed Sunday
@@ -25,10 +26,14 @@ export class SettingsRepository {
 
   async update(changes: Partial<Omit<IShopSettings, 'key' | 'updatedAt'>>) {
     await this.get(); // make sure it exists first
-    return this.model.findOneAndUpdate(
+    const { shopName: _name, ...shared } = changes;
+    const settings = await this.model.findOneAndUpdate(
       { key: 'default' },
       { $set: changes },
       { returnDocument: 'after', runValidators: true },
     );
+    // keep the shop record in step while both exist; does nothing before the data is moved
+    await ShopModel.updateOne({ slug: FIRST_SHOP_SLUG }, { $set: shared }, { runValidators: true });
+    return settings;
   }
 }

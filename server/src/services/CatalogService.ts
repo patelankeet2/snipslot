@@ -1,5 +1,6 @@
 import type { ServiceRepository } from '../repositories/ServiceRepository';
 import type { BookingRepository } from '../repositories/BookingRepository';
+import type { ShopRepository } from '../repositories/ShopRepository';
 import type { MediaService } from './MediaService';
 import type { ServiceInput } from '../validators/service.schemas';
 import { database } from '../config/db';
@@ -11,6 +12,7 @@ export class CatalogService {
     private readonly services: ServiceRepository,
     private readonly bookings: BookingRepository,
     private readonly media: MediaService,
+    private readonly shops: ShopRepository,
   ) {}
 
   // customers only see what can be booked, the owner can ask for everything
@@ -24,9 +26,9 @@ export class CatalogService {
     return service;
   }
 
-  create(input: ServiceInput) {
+  async create(input: ServiceInput) {
     this.assertOwnPhoto(input.photoUrl);
-    return this.services.create(input);
+    return this.services.create({ ...input, shopId: await this.shops.firstShopId() });
   }
 
   async update(id: string, changes: Partial<ServiceInput>) {

@@ -2,6 +2,7 @@ import { Schema, Types, model, type HydratedDocument } from 'mongoose';
 import { jsonOptions } from './schemaOptions';
 
 export interface IWaitlistEntry {
+  shopId?: Types.ObjectId;
   customer: Types.ObjectId;
   barber: Types.ObjectId;
   service: Types.ObjectId;
@@ -13,6 +14,8 @@ export interface IWaitlistEntry {
 
 const waitlistSchema = new Schema<IWaitlistEntry>(
   {
+    // which shop this belongs to; optional until the live data has been moved
+    shopId: { type: Schema.Types.ObjectId, ref: 'Shop' },
     customer: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     barber: { type: Schema.Types.ObjectId, ref: 'Barber', required: true },
     service: { type: Schema.Types.ObjectId, ref: 'Service', required: true },

@@ -1,6 +1,7 @@
 import type { BarberRepository } from '../repositories/BarberRepository';
 import type { BookingRepository } from '../repositories/BookingRepository';
 import type { BarberInput } from '../validators/barber.schemas';
+import type { ShopRepository } from '../repositories/ShopRepository';
 import type { MediaService } from './MediaService';
 import { database } from '../config/db';
 import { AppError } from '../utils/AppError';
@@ -10,6 +11,7 @@ export class BarberService {
     private readonly barbers: BarberRepository,
     private readonly bookings: BookingRepository,
     private readonly media: MediaService,
+    private readonly shops: ShopRepository,
   ) {}
 
   list(includeInactive: boolean) {
@@ -31,9 +33,9 @@ export class BarberService {
     return barber;
   }
 
-  create(input: BarberInput) {
+  async create(input: BarberInput) {
     this.assertOwnPhoto(input.photoUrl);
-    return this.barbers.create(input);
+    return this.barbers.create({ ...input, shopId: await this.shops.firstShopId() });
   }
 
   async update(id: string, changes: Partial<BarberInput>) {

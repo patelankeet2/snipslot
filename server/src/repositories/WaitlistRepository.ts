@@ -16,11 +16,15 @@ export class WaitlistRepository extends BaseRepository<IWaitlistEntry> {
     super(WaitlistModel);
   }
 
-  join({ customerId, barberId, serviceId, date }: WaitlistKey, expiresAt: Date) {
+  join(
+    { customerId, barberId, serviceId, date }: WaitlistKey,
+    expiresAt: Date,
+    shopId?: Types.ObjectId,
+  ) {
     return this.model
       .findOneAndUpdate(
         { customer: id(customerId), barber: id(barberId), service: id(serviceId), date },
-        { $setOnInsert: { expiresAt } },
+        { $setOnInsert: { expiresAt, ...(shopId && { shopId }) } },
         { upsert: true, returnDocument: 'after' },
       )
       .populate('barber', 'name')

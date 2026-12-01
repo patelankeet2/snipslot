@@ -25,6 +25,7 @@ export interface IPayment {
 }
 
 export interface IBooking {
+  shopId?: Types.ObjectId;
   customer: Types.ObjectId;
   barber: Types.ObjectId;
   service: Types.ObjectId;
@@ -45,6 +46,8 @@ export interface IBooking {
 
 const bookingSchema = new Schema<IBooking>(
   {
+    // which shop this belongs to; optional until the live data has been moved
+    shopId: { type: Schema.Types.ObjectId, ref: 'Shop' },
     customer: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     barber: { type: Schema.Types.ObjectId, ref: 'Barber', required: true },
     service: { type: Schema.Types.ObjectId, ref: 'Service', required: true },

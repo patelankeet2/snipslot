@@ -4,6 +4,7 @@ import { DepositService } from './services/DepositService';
 import { UserRepository } from './repositories/UserRepository';
 import { ServiceRepository } from './repositories/ServiceRepository';
 import { BarberRepository } from './repositories/BarberRepository';
+import { ShopRepository } from './repositories/ShopRepository';
 import { SettingsRepository } from './repositories/SettingsRepository';
 import { BookingRepository } from './repositories/BookingRepository';
 import { GoogleTokenVerifier } from './services/GoogleTokenVerifier';
@@ -30,6 +31,7 @@ const userRepository = new UserRepository();
 const serviceRepository = new ServiceRepository();
 const barberRepository = new BarberRepository();
 const settingsRepository = new SettingsRepository();
+const shopRepository = new ShopRepository();
 const bookingRepository = new BookingRepository();
 
 export const authService = new AuthService(
@@ -42,8 +44,14 @@ export const catalogService = new CatalogService(
   serviceRepository,
   bookingRepository,
   mediaService,
+  shopRepository,
 );
-export const barberService = new BarberService(barberRepository, bookingRepository, mediaService);
+export const barberService = new BarberService(
+  barberRepository,
+  bookingRepository,
+  mediaService,
+  shopRepository,
+);
 export const settingsService = new SettingsService(settingsRepository);
 export const statsService = new StatsService(bookingRepository, settingsRepository);
 export const depositService = new DepositService(

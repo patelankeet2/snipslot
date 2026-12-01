@@ -1,0 +1,47 @@
+import { Schema, model, type HydratedDocument } from 'mongoose';
+import { jsonOptions } from './schemaOptions';
+import { openingHoursSchema, type IOpeningHours } from './ShopSettings';
+
+// the shop that existed before there could be more than one
+export const FIRST_SHOP_SLUG = 'snipslot';
+
+export const SHOP_STATUSES = ['pending', 'active', 'suspended'] as const;
+
+export interface IShop {
+  slug: string; // part of the web address, /s/<slug>
+  name: string;
+  status: (typeof SHOP_STATUSES)[number];
+  // one Stripe account must not hold money for several businesses, so only the first shop has this
+  depositsAllowed: boolean;
+  timezone: string;
+  slotStepMin: number;
+  reminderLeadMin: number;
+  depositAmount: number;
+  openingHours: IOpeningHours[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const shopSchema = new Schema<IShop>(
+  {
+    slug: {
+      type: String,
+      required: true,
+      unique: true,
+      match: /^[a-z0-9]+(-[a-z0-9]+)*$/,
+      maxlength: 40,
+    },
+    name: { type: String, required: true, trim: true, maxlength: 60 },
+    status: { type: String, enum: SHOP_STATUSES, default: 'pending' },
+    depositsAllowed: { type: Boolean, default: false },
+    timezone: { type: String, default: 'Pacific/Auckland' },
+    slotStepMin: { type: Number, default: 15, enum: [5, 10, 15, 20, 30] },
+    reminderLeadMin: { type: Number, default: 60, min: 15, max: 1440 },
+    depositAmount: { type: Number, default: 0, min: 0, max: 100 },
+    openingHours: { type: [openingHoursSchema], default: [] },
+  },
+  { timestamps: true, toJSON: jsonOptions },
+);
+
+export type ShopDoc = HydratedDocument<IShop>;
+export const ShopModel = model<IShop>('Shop', shopSchema);

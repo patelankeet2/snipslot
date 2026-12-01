@@ -43,7 +43,7 @@ export class WaitlistService {
     if (mine.length >= MAX_ENTRIES) {
       throw AppError.conflict(`You can wait for up to ${MAX_ENTRIES} days at a time`);
     }
-    return this.waitlist.join(key, dayRange(key.date, timezone).end);
+    return this.waitlist.join(key, dayRange(key.date, timezone).end, day.barber.shopId);
   }
 
   listFor(customerId: string) {

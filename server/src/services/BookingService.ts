@@ -46,6 +46,10 @@ export class BookingService {
     ]);
     if (!service?.active) throw AppError.notFound('Service not found');
     if (!barber?.active) throw AppError.notFound('Barber not found');
+    // only when both are known, so bookings keep working while the data is being moved
+    if (service.shopId && barber.shopId && !service.shopId.equals(barber.shopId)) {
+      throw AppError.notFound('This barber does not offer that service');
+    }
 
     // times held for a payment that never came are free again
     await this.deposits.releaseDueQuickly(barberId);
@@ -143,6 +147,7 @@ export class BookingService {
           customer: new Types.ObjectId(customerId),
           barber: barber._id,
           service: service._id,
+          shopId: barber.shopId,
           start,
           end,
           priceAtBooking: service.price,
