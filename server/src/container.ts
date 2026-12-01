@@ -14,6 +14,9 @@ import { MediaService } from './services/MediaService';
 import { PushSubscriptionRepository } from './repositories/PushSubscriptionRepository';
 import { PushService } from './services/PushService';
 import { NotificationFactory } from './notifications/NotificationFactory';
+import { EmailFactory } from './notifications/EmailFactory';
+import { EmailService } from './services/EmailService';
+import { BrevoEmailSender } from './services/EmailSender';
 import { ReminderJob } from './jobs/reminderJob';
 
 // Composition root: every service gets its dependencies here, in one place.
@@ -48,4 +51,11 @@ export const bookingService = new BookingService(
 const pushSubscriptionRepository = new PushSubscriptionRepository();
 export const pushService = new PushService(pushSubscriptionRepository, userRepository);
 export const notificationFactory = new NotificationFactory();
+export const emailService = new EmailService(
+  userRepository,
+  new EmailFactory(env.appUrl),
+  env.emailEnabled
+    ? new BrevoEmailSender(env.BREVO_API_KEY!, { email: env.EMAIL_FROM!, name: 'SnipSlot' })
+    : null,
+);
 export const reminderJob = new ReminderJob(bookingRepository, settingsRepository);

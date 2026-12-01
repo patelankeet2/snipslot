@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
-import { settingsService } from '../container';
+import { emailService, settingsService } from '../container';
 
 export async function getSettings(_req: Request, res: Response) {
   const settings = await settingsService.get();
-  res.json({ settings });
+  // the profile page hides the email setting when emails are not set up
+  res.json({ settings, emailEnabled: emailService.enabled });
 }
 
 export async function updateHours(req: Request, res: Response) {

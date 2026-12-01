@@ -147,6 +147,12 @@ export class BookingService {
     return this.withDetails(booking);
   }
 
+  async getCalendarEvent(id: string, actor: Actor) {
+    const booking = await this.getForActor(id, actor);
+    if (booking.status !== 'booked') throw AppError.conflict('This booking is not active');
+    return toEventData(booking, actor.role);
+  }
+
   async reschedule(id: string, actor: Actor, input: BookingRescheduleInput) {
     const booking = await this.findOwned(id, actor);
     this.assertChangeable(booking);

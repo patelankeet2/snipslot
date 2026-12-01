@@ -10,6 +10,7 @@ export interface IUser {
   name: string;
   picture?: string;
   role: Role;
+  emailUpdates: boolean;
   lastLoginAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -23,6 +24,8 @@ const userSchema = new Schema<IUser>(
     name: { type: String, required: true, trim: true, maxlength: 100 },
     picture: { type: String },
     role: { type: String, enum: ROLES, default: 'customer' },
+    // booking emails, can be turned off on the profile page
+    emailUpdates: { type: Boolean, default: true },
     lastLoginAt: { type: Date },
   },
   { timestamps: true, toJSON: jsonOptions },

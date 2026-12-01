@@ -19,6 +19,8 @@ export function toEventData(
     serviceName: service?.name ?? 'an appointment',
     barberName: barber?.name ?? 'your barber',
     start: booking.start,
+    end: booking.end,
+    updatedAt: booking.updatedAt,
     actorRole,
   };
 }

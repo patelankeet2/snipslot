@@ -3,6 +3,7 @@ import { bookingEvents, type BookingEventData } from '../../src/events/bookingEv
 import { registerNotificationListener } from '../../src/listeners/notificationListener';
 import { NotificationFactory } from '../../src/notifications/NotificationFactory';
 import type { PushService } from '../../src/services/PushService';
+import type { EmailService } from '../../src/services/EmailService';
 
 const data: BookingEventData = {
   bookingId: 'b1',
@@ -11,6 +12,8 @@ const data: BookingEventData = {
   serviceName: 'Skin Fade',
   barberName: 'Jordan',
   start: new Date('2030-01-07T21:00:00Z'),
+  end: new Date('2030-01-07T21:45:00Z'),
+  updatedAt: new Date('2029-12-01T00:00:00Z'),
   actorRole: 'customer',
 };
 
@@ -19,11 +22,17 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('notification listener (observer)', () => {
   const push = { sendToOwners: vi.fn(), sendToUser: vi.fn() };
+  const emails = { notifyCustomer: vi.fn() };
 
   beforeEach(() => {
     push.sendToOwners.mockReset().mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
     push.sendToUser.mockReset().mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
-    registerNotificationListener(push as unknown as PushService, new NotificationFactory());
+    emails.notifyCustomer.mockReset().mockResolvedValue(true);
+    registerNotificationListener(
+      push as unknown as PushService,
+      new NotificationFactory(),
+      emails as unknown as EmailService,
+    );
   });
 
   afterEach(() => bookingEvents.removeAllListeners());
@@ -60,6 +69,21 @@ describe('notification listener (observer)', () => {
       expect.objectContaining({ title: 'See you soon' }),
     );
     expect(push.sendToOwners).not.toHaveBeenCalled();
+    // push worked, so no email as well
+    expect(emails.notifyCustomer).not.toHaveBeenCalled();
+  });
+
+  it('emails the reminder when no device could be reached', async () => {
+    push.sendToUser.mockResolvedValueOnce({ sent: 0, removed: 1, failed: 0 });
+    bookingEvents.emit('booking.reminder', data);
+    await settle();
+    push.sendToUser.mockRejectedValueOnce(new Error('push service down'));
+    bookingEvents.emit('booking.reminder', data);
+    await settle();
+    expect(emails.notifyCustomer.mock.calls).toEqual([
+      ['booking.reminder', data],
+      ['booking.reminder', data],
+    ]);
   });
 
   it('never lets a push failure break the booking that caused it', async () => {

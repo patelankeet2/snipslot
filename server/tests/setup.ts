@@ -21,5 +21,7 @@ Object.assign(process.env, {
   S3_BUCKET: 'test-bucket',
   AWS_ACCESS_KEY_ID: 'AKIATESTTESTTESTTEST',
   AWS_SECRET_ACCESS_KEY: 'test-secret-key',
+  BREVO_API_KEY: '',
+  EMAIL_FROM: '',
   LOG_LEVEL: 'error',
 });

@@ -33,6 +33,9 @@ const envSchema = z.object({
   S3_BUCKET: z.string().optional(),
   AWS_ACCESS_KEY_ID: z.string().optional(),
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
+  // Customer emails through Brevo. Optional: without them the app works, just without emails.
+  BREVO_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.union([z.literal(''), z.email()]).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -58,6 +61,9 @@ export const env = {
   cronEnabled: raw.ENABLE_CRON === 'true',
   uploadsEnabled: Boolean(raw.S3_BUCKET && raw.AWS_ACCESS_KEY_ID && raw.AWS_SECRET_ACCESS_KEY),
   clientOrigins: splitList(raw.CLIENT_ORIGIN),
+  emailEnabled: Boolean(raw.BREVO_API_KEY && raw.EMAIL_FROM),
+  // used for links in emails; the first allowed origin is the public address of the app
+  appUrl: splitList(raw.CLIENT_ORIGIN)[0] ?? 'http://localhost:5173',
   // compare emails in lower case so "Owner@Gmail.com" still matches
   ownerEmails: splitList(raw.OWNER_EMAILS).map((e) => e.toLowerCase()),
 };

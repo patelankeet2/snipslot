@@ -1,28 +1,15 @@
-import {
-  bookingEvents,
-  type BookingEventData,
-  type BookingEventName,
-} from '../events/bookingEvents';
+import { bookingEvents } from '../events/bookingEvents';
 import type { NotificationFactory } from '../notifications/NotificationFactory';
 import type { PushService } from '../services/PushService';
-import { logger } from '../utils/logger';
+import type { EmailService } from '../services/EmailService';
+import { safely } from './safely';
 
-// Subscribes push notifications to booking events (the "observer" side).
-// A failed push is logged and never breaks the booking request that caused it.
-export function registerNotificationListener(push: PushService, factory: NotificationFactory) {
-  const safely =
-    (event: BookingEventName, send: (data: BookingEventData) => Promise<unknown>) =>
-    async (data: BookingEventData) => {
-      try {
-        await send(data);
-      } catch (err) {
-        logger.error('Notification listener failed', {
-          event,
-          message: err instanceof Error ? err.message : String(err),
-        });
-      }
-    };
-
+// Subscribes push notifications to booking events (the "observer" side)
+export function registerNotificationListener(
+  push: PushService,
+  factory: NotificationFactory,
+  emails: EmailService,
+) {
   // the owner hears about every change a customer makes
   for (const event of ['booking.created', 'booking.rescheduled', 'booking.cancelled'] as const) {
     bookingEvents.on(
@@ -34,11 +21,16 @@ export function registerNotificationListener(push: PushService, factory: Notific
     );
   }
 
-  // the customer gets their reminder before the appointment
+  // The customer gets their reminder before the appointment. People who block
+  // notifications, or whose push failed, get it by email instead of both.
   bookingEvents.on(
     'booking.reminder',
-    safely('booking.reminder', (data) =>
-      push.sendToUser(data.customerId, factory.create('booking.reminder', data)),
-    ),
+    safely('booking.reminder', async (data) => {
+      const sent = await push
+        .sendToUser(data.customerId, factory.create('booking.reminder', data))
+        .then((result) => result.sent)
+        .catch(() => 0);
+      if (sent === 0) await emails.notifyCustomer('booking.reminder', data);
+    }),
   );
 }

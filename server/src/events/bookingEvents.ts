@@ -11,6 +11,8 @@ export interface BookingEventData {
   serviceName: string;
   barberName: string;
   start: Date;
+  end: Date;
+  updatedAt: Date;
   // who triggered it, so we do not notify people about their own actions
   actorRole: 'customer' | 'owner' | 'system';
 }

@@ -4,3 +4,6 @@ export const googleLoginSchema = z.object({
   // the ID token (JWT) the Google button hands back to the browser
   credential: z.string().min(100, 'Missing Google credential').max(4096),
 });
+
+// the only thing people can change about their own account
+export const profileUpdateSchema = z.object({ emailUpdates: z.boolean() });

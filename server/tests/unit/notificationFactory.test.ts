@@ -9,6 +9,8 @@ const data: BookingEventData = {
   serviceName: 'Skin Fade',
   barberName: 'Jordan',
   start: new Date('2030-01-07T21:00:00Z'), // Tue 8 Jan, 10:00 am in Auckland
+  end: new Date('2030-01-07T21:45:00Z'),
+  updatedAt: new Date('2029-12-01T00:00:00Z'),
   actorRole: 'customer',
 };
 

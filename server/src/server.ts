@@ -2,15 +2,18 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { database } from './config/db';
 import { logger } from './utils/logger';
-import { notificationFactory, pushService, reminderJob } from './container';
+import { emailService, notificationFactory, pushService, reminderJob } from './container';
 import { registerNotificationListener } from './listeners/notificationListener';
+import { registerEmailListener } from './listeners/emailListener';
 
 async function start() {
   // connect first so we never accept requests we cannot serve
   await database.connect();
 
-  // booking events now trigger push notifications
-  registerNotificationListener(pushService, notificationFactory);
+  // booking events now trigger push notifications and emails
+  registerNotificationListener(pushService, notificationFactory, emailService);
+  registerEmailListener(emailService);
+  if (!emailService.enabled) logger.info('Emails are off, no provider is set up');
   if (env.cronEnabled) reminderJob.schedule();
 
   const app = createApp();

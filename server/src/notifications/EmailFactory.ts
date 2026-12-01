@@ -1,0 +1,86 @@
+import { DateTime } from 'luxon';
+import type { BookingEventData, BookingEventName } from '../events/bookingEvents';
+import { buildCalendarFile } from '../utils/calendar';
+
+export interface EmailContent {
+  subject: string;
+  text: string;
+  html: string;
+  attachment?: { name: string; content: string };
+}
+
+// names come from Google accounts and the owner's forms, so never trust them as HTML
+const escapeHtml = (value: string) =>
+  value.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
+
+// Wording of the emails a customer gets, next to NotificationFactory for pushes
+export class EmailFactory {
+  constructor(
+    private readonly appUrl: string,
+    private readonly timezone = 'Pacific/Auckland',
+  ) {}
+
+  create(event: BookingEventName, data: BookingEventData): EmailContent {
+    const at = DateTime.fromJSDate(data.start)
+      .setZone(this.timezone)
+      .setLocale('en-NZ')
+      .toFormat("cccc d LLLL yyyy 'at' h:mm a");
+    const what = `${data.serviceName} with ${data.barberName}`;
+    const byShop = data.actorRole === 'owner';
+
+    switch (event) {
+      case 'booking.created':
+        return this.build('Your booking is confirmed', `${what}, ${at}.`, data, true);
+      case 'booking.rescheduled':
+        return this.build(
+          byShop ? 'The shop moved your booking' : 'Your booking has moved',
+          `${what} is now ${at}.`,
+          data,
+          true,
+        );
+      case 'booking.cancelled':
+        return this.build(
+          byShop ? 'The shop cancelled your booking' : 'Your booking is cancelled',
+          `${what}, ${at}, is cancelled. Please remove it from your calendar if you added it.`,
+          data,
+          false,
+        );
+      case 'booking.reminder':
+        return this.build('See you soon', `Reminder: ${what}, ${at}.`, data, false);
+    }
+  }
+
+  private build(
+    subject: string,
+    message: string,
+    data: BookingEventData,
+    withCalendar: boolean,
+  ): EmailContent {
+    const hello = `Hi ${data.customerName},`;
+    const bookings = `${this.appUrl}/bookings`;
+    const profile = `${this.appUrl}/profile`;
+
+    return {
+      subject,
+      text: [
+        hello,
+        message,
+        `See your bookings: ${bookings}`,
+        `Turn these emails off: ${profile}`,
+      ].join('\n\n'),
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#1b1b1f">
+  <h1 style="font-size:22px;color:#1d3557">${escapeHtml(subject)}</h1>
+  <p>${escapeHtml(hello)}</p>
+  <p style="font-size:16px">${escapeHtml(message)}</p>
+  <p><a href="${bookings}" style="display:inline-block;padding:12px 20px;background:#1d3557;color:#ffffff;text-decoration:none;border-radius:8px">See your bookings</a></p>
+  <p style="font-size:13px;color:#475569">You can turn these emails off on your <a href="${profile}">profile</a>.</p>
+</div>`,
+      ...(withCalendar && {
+        attachment: { name: 'snipslot-booking.ics', content: buildCalendarFile(data, this.appUrl) },
+      }),
+    };
+  }
+}

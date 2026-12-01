@@ -13,6 +13,7 @@ import {
   cancelBooking,
   createBooking,
   getBooking,
+  getCalendarFile,
   getSchedule,
   myBookings,
   rescheduleBooking,
@@ -37,6 +38,7 @@ router.post('/', requireRole('customer'), validate({ body: bookingCreateSchema }
 
 // the service layer checks the booking belongs to the customer (or the user is the owner)
 router.get('/:id', validate({ params: idParamSchema }), getBooking);
+router.get('/:id/calendar.ics', validate({ params: idParamSchema }), getCalendarFile);
 router.put(
   '/:id',
   validate({ params: idParamSchema, body: bookingRescheduleSchema }),

@@ -34,6 +34,12 @@ export class AuthService {
     return { user, token };
   }
 
+  async updateProfile(id: string, changes: { emailUpdates: boolean }) {
+    const user = await this.users.updateById(id, changes);
+    if (!user) throw AppError.unauthorized('Your account no longer exists');
+    return user;
+  }
+
   async getUser(id: string) {
     const user = await this.users.findById(id);
     if (!user) throw AppError.unauthorized('Your account no longer exists');

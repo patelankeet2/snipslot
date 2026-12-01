@@ -50,6 +50,11 @@ export async function me(req: Request, res: Response) {
   res.json({ user });
 }
 
+export async function updateMe(req: Request, res: Response) {
+  const user = await authService.updateProfile(req.user!.id, req.body);
+  res.json({ user });
+}
+
 export function logout(_req: Request, res: Response) {
   const { maxAge: _maxAge, ...clearOptions } = sessionCookieOptions;
   res.clearCookie(SESSION_COOKIE, clearOptions);

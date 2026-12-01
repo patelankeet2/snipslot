@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import { bookingService } from '../container';
+import { env } from '../config/env';
+import { buildCalendarFile } from '../utils/calendar';
 
 const actor = (req: Request) => ({ id: req.user!.id, role: req.user!.role });
 
@@ -28,6 +30,14 @@ export async function myBookings(req: Request, res: Response) {
 export async function getBooking(req: Request, res: Response) {
   const booking = await bookingService.getForActor(String(req.params.id), actor(req));
   res.json({ booking });
+}
+
+export async function getCalendarFile(req: Request, res: Response) {
+  const event = await bookingService.getCalendarEvent(String(req.params.id), actor(req));
+  res
+    .attachment('snipslot-booking.ics')
+    .type('text/calendar')
+    .send(buildCalendarFile(event, env.appUrl));
 }
 
 export async function rescheduleBooking(req: Request, res: Response) {
