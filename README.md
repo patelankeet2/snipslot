@@ -116,6 +116,13 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 - Locally the reminder job runs every 5 minutes inside the server (`ENABLE_CRON=true`). Production uses the same timer. Because the free Render plan sleeps when idle, an uptime monitor calls `/api/health` every 10 minutes to keep it running. `lastReminderRun` in the health response shows when the job last ran.
 - Turn notifications on from the Profile page. On iPhone, push only works after the app has been added to the home screen.
 
+## Emails and calendar
+
+- Customers get an email when a booking is made, moved or cancelled, with a calendar file for new times. The reminder goes by email only when no push reached any of their devices.
+- A second listener on the same booking events sends them, so the booking code did not change. A failing email provider never breaks a booking.
+- Emails go through Brevo (`BREVO_API_KEY` and a verified `EMAIL_FROM` in `server/.env`). Without them the app works and simply sends no emails.
+- Customers can turn emails off on the Profile page, and download a calendar file from My bookings.
+
 ## Photos on AWS S3
 
 The owner can add a photo to each service and barber. The file goes to `POST /api/uploads/image`, which:
@@ -138,7 +145,7 @@ cd e2e && npm test               # whole app in a real browser (run npm ci in se
 ```
 
 - Server tests use `mongodb-memory-server`, so they never touch the real database. Google, the push service and S3 are replaced with fakes in the tests.
-- `tests/unit` covers pure logic (slot calculator, validators, token checks, notification wording, image type checks). `tests/integration` drives the real Express app over HTTP with Supertest.
+- `tests/unit` covers pure logic (slot calculator, validators, token checks, notification wording, image type checks). `tests/integration` drives the real Express app over HTTP with Supertest. No test sends a real email.
 - Client tests run in jsdom with Testing Library and an in-memory IndexedDB.
 
 ## Debugging
