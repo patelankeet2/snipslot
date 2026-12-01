@@ -9,6 +9,7 @@ export interface BookingEventData {
   customerId: string;
   customerName: string;
   serviceName: string;
+  barberId: string;
   barberName: string;
   start: Date;
   end: Date;
@@ -19,7 +20,7 @@ export interface BookingEventData {
 
 export interface BookingEvents {
   'booking.created': BookingEventData;
-  'booking.rescheduled': BookingEventData & { previousStart: Date };
+  'booking.rescheduled': BookingEventData & { previousStart: Date; previousBarberId: string };
   'booking.cancelled': BookingEventData;
   'booking.reminder': BookingEventData;
 }

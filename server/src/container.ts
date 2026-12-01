@@ -11,6 +11,8 @@ import { BarberService } from './services/BarberService';
 import { SettingsService } from './services/SettingsService';
 import { StatsService } from './services/StatsService';
 import { BookingService } from './services/BookingService';
+import { WaitlistService } from './services/WaitlistService';
+import { WaitlistRepository } from './repositories/WaitlistRepository';
 import { MediaService } from './services/MediaService';
 import { PushSubscriptionRepository } from './repositories/PushSubscriptionRepository';
 import { PushService } from './services/PushService';
@@ -53,11 +55,20 @@ export const bookingService = new BookingService(
 const pushSubscriptionRepository = new PushSubscriptionRepository();
 export const pushService = new PushService(pushSubscriptionRepository, userRepository);
 export const notificationFactory = new NotificationFactory();
+const emailFactory = new EmailFactory(env.appUrl);
 export const emailService = new EmailService(
   userRepository,
-  new EmailFactory(env.appUrl),
+  emailFactory,
   env.emailEnabled
     ? new BrevoEmailSender(env.BREVO_API_KEY!, { email: env.EMAIL_FROM!, name: 'SnipSlot' })
     : null,
+);
+export const waitlistService = new WaitlistService(
+  new WaitlistRepository(),
+  settingsRepository,
+  bookingService,
+  pushService,
+  emailService,
+  emailFactory,
 );
 export const reminderJob = new ReminderJob(bookingRepository, settingsRepository);

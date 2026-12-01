@@ -16,6 +16,8 @@ export interface IBooking {
   notes?: string;
   reminderSent: boolean;
   cancelledAt?: Date;
+  // left by the customer after a completed visit, at most once
+  review?: { rating: number; comment?: string; createdAt: Date };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -32,6 +34,16 @@ const bookingSchema = new Schema<IBooking>(
     notes: { type: String, trim: true, maxlength: 300 },
     reminderSent: { type: Boolean, default: false },
     cancelledAt: { type: Date },
+    review: {
+      type: new Schema(
+        {
+          rating: { type: Number, required: true, min: 1, max: 5 },
+          comment: { type: String, trim: true, maxlength: 500 },
+          createdAt: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+    },
   },
   { timestamps: true, toJSON: jsonOptions },
 );
@@ -47,6 +59,8 @@ bookingSchema.index(
 bookingSchema.index({ barber: 1, start: 1, end: 1 });
 // "my bookings" for a customer
 bookingSchema.index({ customer: 1, start: -1 });
+// average rating per barber
+bookingSchema.index({ barber: 1, 'review.rating': 1 });
 // dashboard figures over a range of days, all barbers
 bookingSchema.index({ start: 1, status: 1 });
 // reminder job looks for upcoming bookings that have not been reminded yet

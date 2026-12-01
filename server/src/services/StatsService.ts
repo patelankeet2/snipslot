@@ -11,6 +11,8 @@ export interface PeriodTotals {
   noShowRate: number | null;
 }
 
+const nameOf = (ref: unknown) => (ref as { name?: string } | null)?.name ?? 'Removed';
+
 function toTotals(rows: StatusTotal[]): PeriodTotals {
   const count = (status: string) => rows.find((r) => r._id === status)?.count ?? 0;
   const completed = count('completed');
@@ -39,11 +41,12 @@ export class StatsService {
     const from = local.startOf('day').minus({ days: days - 1 });
     const to = local.startOf('day').plus({ days: 1 });
 
-    const [current, previous, unmarked] = await Promise.all([
+    const [current, previous, unmarked, reviews] = await Promise.all([
       this.bookings.statsBetween(from.toJSDate(), to.toJSDate(), timezone),
       // Stops at the same time of day, so a half finished today is compared with a half day
       this.bookings.statusTotals(from.minus({ days }).toJSDate(), local.minus({ days }).toJSDate()),
       this.bookings.countUnmarked(from.toJSDate(), now),
+      this.bookings.latestReviews(from.toJSDate(), to.toJSDate()),
     ]);
 
     // MongoDB only returns days that have bookings, the chart needs every day
@@ -61,6 +64,15 @@ export class StatsService {
       current: toTotals(current.totals),
       previous: toTotals(previous),
       unmarked,
+      reviews: reviews.map((b) => ({
+        id: b.id,
+        rating: b.review!.rating,
+        comment: b.review!.comment,
+        customer: nameOf(b.customer),
+        barber: nameOf(b.barber),
+        service: nameOf(b.service),
+        createdAt: b.review!.createdAt,
+      })),
       daily,
       hours: current.hours.map((h) => ({
         weekday: h._id.weekday - 1, // MongoDB counts Sunday as 1, we use 0

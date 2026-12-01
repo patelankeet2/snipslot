@@ -3,7 +3,7 @@ import { barberService } from '../container';
 
 export async function listBarbers(req: Request, res: Response) {
   const includeInactive = req.query.all === 'true' && req.user?.role === 'owner';
-  const barbers = await barberService.list(includeInactive);
+  const barbers = await barberService.listWithRatings(includeInactive);
   res.json({ barbers });
 }
 

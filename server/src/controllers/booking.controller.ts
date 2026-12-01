@@ -7,13 +7,18 @@ const actor = (req: Request) => ({ id: req.user!.id, role: req.user!.role });
 
 export async function getSlots(req: Request, res: Response) {
   const { serviceId, barberId, date, excludeBookingId } = req.query as Record<string, string>;
-  const { slots, timezone } = await bookingService.getFreeSlots(
+  const { slots, open, timezone } = await bookingService.getFreeSlots(
     serviceId,
     barberId,
     date,
     excludeBookingId,
   );
-  res.json({ date, timezone, slots });
+  res.json({ date, timezone, slots, open });
+}
+
+export async function reviewBooking(req: Request, res: Response) {
+  const booking = await bookingService.addReview(String(req.params.id), actor(req), req.body);
+  res.status(201).json({ booking });
 }
 
 export async function createBooking(req: Request, res: Response) {

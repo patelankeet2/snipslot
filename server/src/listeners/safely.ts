@@ -1,14 +1,14 @@
-import type { BookingEventData, BookingEventName } from '../events/bookingEvents';
+import type { BookingEventName, BookingEvents } from '../events/bookingEvents';
 import { logger } from '../utils/logger';
 
 // A failed notification is logged and never breaks the booking request that caused it
 export const safely =
-  (event: BookingEventName, send: (data: BookingEventData) => Promise<unknown>) =>
-  async (data: BookingEventData) => {
+  <K extends BookingEventName>(event: K, send: (data: BookingEvents[K]) => Promise<unknown>) =>
+  async (data: BookingEvents[K]) => {
     try {
       await send(data);
     } catch (err) {
-      logger.error('Notification listener failed', {
+      logger.error('Booking listener failed', {
         event,
         message: err instanceof Error ? err.message : String(err),
       });

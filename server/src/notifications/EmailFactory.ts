@@ -53,34 +53,49 @@ export class EmailFactory {
     }
   }
 
+  waitlist(name: string, subject: string, message: string): EmailContent {
+    return this.layout(subject, message, name, { text: 'Book now', path: '/book' });
+  }
+
   private build(
     subject: string,
     message: string,
     data: BookingEventData,
     withCalendar: boolean,
   ): EmailContent {
-    const hello = `Hi ${data.customerName},`;
-    const bookings = `${this.appUrl}/bookings`;
+    return {
+      ...this.layout(subject, message, data.customerName, {
+        text: 'See your bookings',
+        path: '/bookings',
+      }),
+      ...(withCalendar && {
+        attachment: { name: 'snipslot-booking.ics', content: buildCalendarFile(data, this.appUrl) },
+      }),
+    };
+  }
+
+  private layout(
+    subject: string,
+    message: string,
+    name: string,
+    button: { text: string; path: string },
+  ): EmailContent {
+    const hello = `Hi ${name},`;
+    const link = `${this.appUrl}${button.path}`;
     const profile = `${this.appUrl}/profile`;
 
     return {
       subject,
-      text: [
-        hello,
-        message,
-        `See your bookings: ${bookings}`,
-        `Turn these emails off: ${profile}`,
-      ].join('\n\n'),
+      text: [hello, message, `${button.text}: ${link}`, `Turn these emails off: ${profile}`].join(
+        '\n\n',
+      ),
       html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#1b1b1f">
   <h1 style="font-size:22px;color:#1d3557">${escapeHtml(subject)}</h1>
   <p>${escapeHtml(hello)}</p>
   <p style="font-size:16px">${escapeHtml(message)}</p>
-  <p><a href="${bookings}" style="display:inline-block;padding:12px 20px;background:#1d3557;color:#ffffff;text-decoration:none;border-radius:8px">See your bookings</a></p>
+  <p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#1d3557;color:#ffffff;text-decoration:none;border-radius:8px">${button.text}</a></p>
   <p style="font-size:13px;color:#475569">You can turn these emails off on your <a href="${profile}">profile</a>.</p>
 </div>`,
-      ...(withCalendar && {
-        attachment: { name: 'snipslot-booking.ics', content: buildCalendarFile(data, this.appUrl) },
-      }),
     };
   }
 }

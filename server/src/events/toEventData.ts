@@ -17,6 +17,7 @@ export function toEventData(
     customerId: String(customer?._id ?? customer),
     customerName: customer?.name ?? 'A customer',
     serviceName: service?.name ?? 'an appointment',
+    barberId: String(barber?._id ?? barber),
     barberName: barber?.name ?? 'your barber',
     start: booking.start,
     end: booking.end,

@@ -10,6 +10,7 @@ const data: BookingEventData = {
   customerId: 'c1',
   customerName: 'Aroha',
   serviceName: 'Skin Fade',
+  barberId: 'j1',
   barberName: 'Jordan',
   start: new Date('2030-01-07T21:00:00Z'),
   end: new Date('2030-01-07T21:45:00Z'),
@@ -46,7 +47,11 @@ describe('notification listener (observer)', () => {
   });
 
   it('tells the owner about moves and cancellations too', async () => {
-    bookingEvents.emit('booking.rescheduled', { ...data, previousStart: new Date() });
+    bookingEvents.emit('booking.rescheduled', {
+      ...data,
+      previousStart: new Date(),
+      previousBarberId: 'j1',
+    });
     bookingEvents.emit('booking.cancelled', data);
     await settle();
     expect(push.sendToOwners.mock.calls.map(([p]) => p.title)).toEqual([

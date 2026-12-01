@@ -47,6 +47,22 @@ control.post('/booking-today', async (req, res) => {
   res.json({ id: booking.id });
 });
 
+// book Jordan out for the next two weeks, so every day is full
+control.post('/fill-up', async (req, res) => {
+  const today = DateTime.now().setZone('Pacific/Auckland').startOf('day');
+  await BookingModel.create(
+    Array.from({ length: 16 }, (_, i) => ({
+      customer: req.body.customerId,
+      barber: req.body.jordanId,
+      service: req.body.fadeId,
+      start: today.plus({ days: i }).toJSDate(),
+      end: today.plus({ days: i + 1 }).toJSDate(),
+      priceAtBooking: 45,
+    })),
+  );
+  res.status(204).end();
+});
+
 async function start() {
   await startTestDb();
   // loopback only, so nothing else on the network can reach it

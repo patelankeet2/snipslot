@@ -6,7 +6,11 @@ import type { ServiceRepository } from '../repositories/ServiceRepository';
 import type { BarberRepository } from '../repositories/BarberRepository';
 import type { BookingDoc } from '../models/Booking';
 import type { Role } from '../models/User';
-import type { BookingCreateInput, BookingRescheduleInput } from '../validators/booking.schemas';
+import type {
+  BookingCreateInput,
+  BookingRescheduleInput,
+  ReviewInput,
+} from '../validators/booking.schemas';
 import { database } from '../config/db';
 import { AppError } from '../utils/AppError';
 import { dayRange, todayIn } from '../utils/time';
@@ -45,17 +49,21 @@ export class BookingService {
     const booked = await this.bookings.findBookedBetween(barberId, start, end);
     const busy = booked.filter((b) => b.id !== excludeBookingId);
 
-    const slots = computeSlots({
-      date,
-      timezone: settings.timezone,
-      openingHours: settings.openingHours,
-      slotStepMin: settings.slotStepMin,
-      workingDays: barber.workingDays,
-      durationMin: service.durationMin,
-      busy,
-    });
+    const slotsAround = (taken: typeof busy) =>
+      computeSlots({
+        date,
+        timezone: settings.timezone,
+        openingHours: settings.openingHours,
+        slotStepMin: settings.slotStepMin,
+        workingDays: barber.workingDays,
+        durationMin: service.durationMin,
+        busy: taken,
+      });
+    const slots = slotsAround(busy);
+    // "fully booked" is not the same as "closed": would there be times on an empty day?
+    const open = slots.length > 0 || slotsAround([]).length > 0;
 
-    return { date, timezone: settings.timezone, slots, service, barber };
+    return { date, timezone: settings.timezone, slots, open, service, barber };
   }
 
   // The requested start must be one of the free slots we would have offered.
@@ -166,6 +174,7 @@ export class BookingService {
     );
 
     const previousStart = booking.start;
+    const previousBarberId = booking.barber.toString();
     // a new time means a new reminder
     const moved = await this.writeWithBarberHeld(
       barber.id,
@@ -185,8 +194,19 @@ export class BookingService {
     bookingEvents.emit('booking.rescheduled', {
       ...toEventData(detailed, actor.role),
       previousStart,
+      previousBarberId,
     });
     return detailed;
+  }
+
+  async addReview(id: string, actor: Actor, input: ReviewInput) {
+    const booking = await this.findOwned(id, actor);
+    if (booking.status !== 'completed') {
+      throw AppError.conflict('You can review a visit once it is completed');
+    }
+    const reviewed = await this.bookings.addReview(id, { ...input, createdAt: new Date() });
+    if (!reviewed) throw AppError.conflict('You have already reviewed this visit');
+    return this.withDetails(reviewed);
   }
 
   // Cancelling keeps the record (status "cancelled") so the history stays complete

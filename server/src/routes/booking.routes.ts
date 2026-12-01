@@ -5,6 +5,7 @@ import { idParamSchema } from '../validators/common.schemas';
 import {
   bookingCreateSchema,
   bookingRescheduleSchema,
+  reviewSchema,
   myBookingsQuerySchema,
   scheduleQuerySchema,
   statusUpdateSchema,
@@ -17,6 +18,7 @@ import {
   getSchedule,
   myBookings,
   rescheduleBooking,
+  reviewBooking,
   updateBookingStatus,
 } from '../controllers/booking.controller';
 
@@ -45,6 +47,13 @@ router.put(
   rescheduleBooking,
 );
 router.delete('/:id', validate({ params: idParamSchema }), cancelBooking);
+
+router.post(
+  '/:id/review',
+  requireRole('customer'),
+  validate({ params: idParamSchema, body: reviewSchema }),
+  reviewBooking,
+);
 
 router.patch(
   '/:id/status',

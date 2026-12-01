@@ -15,6 +15,15 @@ export class BarberService {
     return includeInactive ? this.barbers.findAll() : this.barbers.findActive();
   }
 
+  // the list as JSON, with each barber's average rating added
+  async listWithRatings(includeInactive: boolean) {
+    const [barbers, ratings] = await Promise.all([
+      this.list(includeInactive),
+      this.bookings.ratings(),
+    ]);
+    return barbers.map((b) => ({ ...b.toJSON(), rating: ratings.get(b.id) ?? null }));
+  }
+
   async get(id: string) {
     const barber = await this.barbers.findById(id);
     if (!barber) throw AppError.notFound('Barber not found');

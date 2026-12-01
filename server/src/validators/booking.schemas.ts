@@ -42,5 +42,17 @@ export const statsQuerySchema = z.object({
   days: z.enum(['7', '28', '84']).default('28'),
 });
 
+export const reviewSchema = z.object({
+  rating: z.number().int().min(1, 'Pick 1 to 5 stars').max(5, 'Pick 1 to 5 stars'),
+  comment: z.string().trim().max(500, 'Keep it under 500 characters').optional(),
+});
+
+export const waitlistJoinSchema = z.object({
+  serviceId: objectId,
+  barberId: objectId,
+  date: isoDate,
+});
+
+export type ReviewInput = z.infer<typeof reviewSchema>;
 export type BookingCreateInput = z.infer<typeof bookingCreateSchema>;
 export type BookingRescheduleInput = z.infer<typeof bookingRescheduleSchema>;

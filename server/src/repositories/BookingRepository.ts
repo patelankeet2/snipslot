@@ -164,6 +164,44 @@ export class BookingRepository extends BaseRepository<IBooking> {
     ]);
   }
 
+  // Only a completed visit without a review can get one, checked in the same step
+  addReview(id: string, review: NonNullable<IBooking['review']>) {
+    return this.model.findOneAndUpdate(
+      { _id: new Types.ObjectId(id), status: 'completed', review: { $exists: false } },
+      { $set: { review } },
+      { returnDocument: 'after', runValidators: true },
+    );
+  }
+
+  // average and number of ratings per barber
+  async ratings() {
+    const rows = await this.model.aggregate<{
+      _id: Types.ObjectId;
+      average: number;
+      count: number;
+    }>([
+      { $match: { 'review.rating': { $gte: 1 } } },
+      { $group: { _id: '$barber', average: { $avg: '$review.rating' }, count: { $sum: 1 } } },
+    ]);
+    return new Map(
+      rows.map((r) => [
+        String(r._id),
+        { average: Math.round(r.average * 10) / 10, count: r.count },
+      ]),
+    );
+  }
+
+  // newest reviews of visits in a period, with names for the owner
+  latestReviews(from: Date, to: Date, limit = 10) {
+    return this.model
+      .find({ start: { $gte: from, $lt: to }, 'review.rating': { $gte: 1 } })
+      .sort({ 'review.createdAt': -1 })
+      .limit(limit)
+      .populate('customer', 'name')
+      .populate('barber', 'name')
+      .populate('service', 'name');
+  }
+
   // finished appointments the owner has not marked as completed or no-show
   countUnmarked(from: Date, now: Date) {
     return this.model.countDocuments({

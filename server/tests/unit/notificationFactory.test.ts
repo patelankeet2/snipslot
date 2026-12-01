@@ -7,6 +7,7 @@ const data: BookingEventData = {
   customerId: 'cust1',
   customerName: 'Aroha',
   serviceName: 'Skin Fade',
+  barberId: 'j1',
   barberName: 'Jordan',
   start: new Date('2030-01-07T21:00:00Z'), // Tue 8 Jan, 10:00 am in Auckland
   end: new Date('2030-01-07T21:45:00Z'),
