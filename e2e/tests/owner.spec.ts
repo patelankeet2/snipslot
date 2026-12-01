@@ -42,4 +42,15 @@ test('the owner marks an appointment as completed', async ({ openAs, shop }) => 
   await row.getByRole('button', { name: 'Completed' }).click();
   await expect(row.getByText('Completed', { exact: true })).toBeVisible();
   await expect(row.getByRole('button')).toHaveCount(0);
+
+  // and it counts on the dashboard straight away
+  await owner.getByRole('link', { name: 'Dashboard' }).click();
+  const tile = (name: string) => owner.locator('.stat').filter({ hasText: name });
+  await expect(tile('Revenue')).toContainText('$45.00');
+  await expect(tile('No-show rate')).toContainText('0%');
+  await expect(owner.getByRole('cell', { name: '1', exact: true })).toBeVisible();
+
+  // the chart can be read with the keyboard alone
+  await owner.getByRole('group', { name: /Revenue chart/ }).press('ArrowLeft');
+  await expect(owner.getByText('1 appointment', { exact: true })).toBeVisible();
 });

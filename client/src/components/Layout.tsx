@@ -19,6 +19,7 @@ const NAV: Record<Role, NavItem[]> = {
   ],
   owner: [
     { to: '/owner/today', label: 'Schedule', icon: 'calendar' },
+    { to: '/owner/dashboard', label: 'Dashboard', icon: 'chart' },
     { to: '/owner/services', label: 'Services', icon: 'scissors' },
     { to: '/owner/barbers', label: 'Barbers', icon: 'users' },
     { to: '/profile', label: 'Profile', icon: 'user' },

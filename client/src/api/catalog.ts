@@ -1,5 +1,13 @@
 import { api } from './client';
-import type { Barber, Booking, BookingStatus, OpeningHours, Service, ShopSettings } from '../types';
+import type {
+  Barber,
+  Booking,
+  BookingStatus,
+  OpeningHours,
+  Service,
+  ShopSettings,
+  Stats,
+} from '../types';
 
 export type ServiceInput = Pick<Service, 'name' | 'durationMin' | 'price'> & {
   description?: string;
@@ -51,4 +59,8 @@ export const scheduleApi = {
     ),
   setStatus: (id: string, status: Extract<BookingStatus, 'completed' | 'no_show'>) =>
     api.patch<{ booking: Booking }>(`/bookings/${id}/status`, { status }).then((r) => r.booking),
+};
+
+export const statsApi = {
+  overview: (days: number) => api.get<{ stats: Stats }>(`/stats?days=${days}`).then((r) => r.stats),
 };

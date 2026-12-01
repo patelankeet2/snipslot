@@ -11,6 +11,7 @@ import NotFoundPage from './pages/NotFoundPage';
 import BookPage from './pages/customer/BookPage';
 import MyBookingsPage from './pages/customer/MyBookingsPage';
 import SchedulePage from './pages/owner/SchedulePage';
+import DashboardPage from './pages/owner/DashboardPage';
 import ServicesPage from './pages/owner/ServicesPage';
 import BarbersPage from './pages/owner/BarbersPage';
 
@@ -37,6 +38,7 @@ export default function App() {
 
                 <Route path="owner" element={<ProtectedRoute roles={['owner']} />}>
                   <Route path="today" element={<SchedulePage />} />
+                  <Route path="dashboard" element={<DashboardPage />} />
                   <Route path="services" element={<ServicesPage />} />
                   <Route path="barbers" element={<BarbersPage />} />
                 </Route>

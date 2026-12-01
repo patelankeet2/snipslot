@@ -2102,3 +2102,271 @@ svg {
   object-fit: cover;
   border-radius: var(--radius-sm);
 }
+
+/* ---------- owner dashboard ---------- */
+.dashboard {
+  display: grid;
+  gap: 16px;
+  transition: opacity var(--speed) var(--ease);
+}
+
+.dashboard.is-loading {
+  opacity: 0.55;
+}
+
+/* lets wide content scroll inside its card instead of stretching the page */
+.dashboard > *,
+.dashboard-pair > * {
+  min-width: 0;
+}
+
+.stats-four {
+  grid-template-columns: repeat(2, 1fr);
+  margin: 0;
+}
+
+.stats-four dd {
+  margin: 0;
+}
+
+.stats-four .stat-value {
+  font-size: 1.45rem;
+}
+
+.stat-change {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  margin-top: 78px; /* room for the tooltip */
+}
+
+.chart-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin: -0.6em 0;
+  height: calc(180px + 1.2em);
+  font-size: 0.75rem;
+  line-height: 1.2em;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-plot {
+  position: relative;
+  display: flex;
+  height: 180px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+  /* gridlines for the two upper axis labels */
+  background:
+    linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
+}
+
+/* the whole column reacts, not just the painted bar */
+.chart-slot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 1px;
+}
+
+.chart-bar {
+  width: 100%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--navy-600);
+}
+
+.chart-slot.is-active {
+  background: rgb(29 53 87 / 0.06);
+}
+
+.chart-slot.is-active .chart-bar {
+  background: var(--navy-700);
+}
+
+.chart-date {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.chart-tip-area {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+.chart-tip {
+  position: absolute;
+  bottom: 6px;
+  transform: translateX(-50%);
+  display: grid;
+  width: max-content;
+  max-width: 160px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.chart-tip strong {
+  font-size: 0.9rem;
+}
+
+.chart-table summary {
+  padding: 10px 0;
+  color: var(--navy);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chart-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 8px 4px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+  font-weight: 400;
+}
+
+.chart-table thead th {
+  font-weight: 600;
+}
+
+.chart-table th:first-child {
+  text-align: left;
+}
+
+.heat-scroll {
+  overflow-x: auto;
+}
+
+.heat {
+  width: 100%;
+  min-width: 460px; /* leaves a column half visible on phones, so it is clear it scrolls */
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.heat th {
+  padding: 2px 4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.heat tbody td {
+  min-width: 30px;
+  height: 32px;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.heat tbody td:hover {
+  outline: 2px solid var(--navy);
+}
+
+.heat-0 {
+  background: var(--surface-sunk);
+}
+
+.heat-1 {
+  background: #dbe3ed;
+  color: var(--ink);
+}
+
+.heat-2 {
+  background: #a9bbd1;
+  color: var(--ink);
+}
+
+.heat-3 {
+  background: #4b678f;
+  color: #fff;
+}
+
+.heat-4 {
+  background: var(--navy);
+  color: #fff;
+}
+
+.heat-key {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.heat-key span {
+  width: 18px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.dashboard-pair {
+  display: grid;
+  gap: 16px;
+}
+
+.ranking {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.ranking-text {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  font-size: 0.9rem;
+}
+
+.ranking-bar {
+  display: block;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--navy-600);
+}
+
+@media (min-width: 768px) {
+  .stats-four {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .dashboard-pair {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}

@@ -51,6 +51,7 @@ const PATHS = {
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   chevronLeft: <path d="m15 18-6-6 6-6" />,
   chevronRight: <path d="m9 18 6-6-6-6" />,
+  chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
   mail: <path d="M3 6h18v12H3zM3 7l9 6 9-6" />,
   plus: <path d="M12 5v14M5 12h14" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,

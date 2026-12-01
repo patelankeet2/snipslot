@@ -58,5 +58,47 @@ export interface Booking {
   notes?: string;
 }
 
+// ---------- owner dashboard ----------
+
+export interface PeriodTotals {
+  revenue: number;
+  completed: number;
+  noShow: number;
+  cancelled: number;
+  noShowRate: number | null;
+}
+
+export interface DayFigure {
+  date: string;
+  revenue: number;
+  completed: number;
+}
+
+export interface HourFigure {
+  weekday: number; // 0 = Sunday
+  hour: number;
+  count: number;
+}
+
+export interface RankedFigure {
+  id: string;
+  name: string;
+  count: number;
+  revenue: number;
+}
+
+export interface Stats {
+  days: number;
+  from: string;
+  to: string;
+  current: PeriodTotals;
+  previous: PeriodTotals;
+  unmarked: number;
+  daily: DayFigure[];
+  hours: HourFigure[];
+  services: RankedFigure[];
+  barbers: RankedFigure[];
+}
+
 // a customer's own booking: the customer field is left out because it is always them
 export type MyBooking = Omit<Booking, 'customer'>;

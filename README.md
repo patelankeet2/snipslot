@@ -116,6 +116,10 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 - Locally the reminder job runs every 5 minutes inside the server (`ENABLE_CRON=true`). Production uses the same timer. Because the free Render plan sleeps when idle, an uptime monitor calls `/api/health` every 10 minutes to keep it running. `lastReminderRun` in the health response shows when the job last ran.
 - Turn notifications on from the Profile page. On iPhone, push only works after the app has been added to the home screen.
 
+## Owner dashboard
+
+`GET /api/stats?days=7|28|84` (owner only) gives revenue, completed appointments, no-show rate, cancellations, busiest hours, and the most booked services and barbers, all in shop time. MongoDB works it out in one aggregation. Only completed appointments count as revenue, and each period is compared with the same weekdays before it, up to the same time of day. The dashboard says so when past appointments have not been marked yet.
+
 ## Emails and calendar
 
 - Customers get an email when a booking is made, moved or cancelled, with a calendar file for new times. The reminder goes by email only when no push reached any of their devices.
