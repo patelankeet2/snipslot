@@ -66,9 +66,13 @@ export async function pickSlot(page: Page, time: string) {
 
 // Uses the last open day in the strip, so every time on it is still ahead
 // whatever time of day the tests run
-export async function pickDayAndTime(page: Page, time: string) {
+export async function pickDay(page: Page) {
   const days = page.getByRole('radiogroup', { name: 'Choose a day' });
   await days.getByRole('radio', { disabled: false }).last().click();
+}
+
+export async function pickDayAndTime(page: Page, time: string) {
+  await pickDay(page);
   await page.getByRole('radio', { name: time, exact: true }).click();
 }
 
@@ -85,10 +89,14 @@ export async function bookingsOf(page: Page, scope: 'upcoming' | 'past') {
   return (await res.json()).bookings as { id: string; status: string; start: string }[];
 }
 
-export async function addBookingToday(page: Page, shop: Shop) {
-  const { fadeId, jordanId, aroha } = shop;
-  const res = await page.request.post(`${CONTROL}/booking-today`, {
-    data: { customerId: aroha.id, fadeId, jordanId },
+export const addBookingToday = (page: Page, shop: Shop) =>
+  control(page, shop, 'booking-today', shop.aroha);
+// Jordan is booked out by Tane for two weeks
+export const fillUp = (page: Page, shop: Shop) => control(page, shop, 'fill-up', shop.tane);
+
+async function control(page: Page, { fadeId, jordanId }: Shop, path: string, who: Person) {
+  const res = await page.request.post(`${CONTROL}/${path}`, {
+    data: { customerId: who.id, fadeId, jordanId },
   });
   expect(res.ok()).toBe(true);
 }

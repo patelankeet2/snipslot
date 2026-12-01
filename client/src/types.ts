@@ -26,6 +26,7 @@ export interface Barber {
   photoUrl?: string;
   workingDays: number[]; // 0 = Sunday
   active: boolean;
+  rating?: { average: number; count: number } | null;
 }
 
 export interface OpeningHours {
@@ -56,6 +57,14 @@ export interface Booking {
   status: BookingStatus;
   priceAtBooking: number;
   notes?: string;
+  review?: { rating: number; comment?: string };
+}
+
+export interface WaitlistEntry {
+  id: string;
+  date: string;
+  barber: Pick<Barber, 'id' | 'name'>;
+  service: Pick<Service, 'id' | 'name'>;
 }
 
 // ---------- owner dashboard ----------
@@ -87,6 +96,15 @@ export interface RankedFigure {
   revenue: number;
 }
 
+export interface ReviewFigure {
+  id: string;
+  rating: number;
+  comment?: string;
+  customer: string;
+  barber: string;
+  service: string;
+}
+
 export interface Stats {
   days: number;
   from: string;
@@ -96,6 +114,7 @@ export interface Stats {
   unmarked: number;
   daily: DayFigure[];
   hours: HourFigure[];
+  reviews: ReviewFigure[];
   services: RankedFigure[];
   barbers: RankedFigure[];
 }

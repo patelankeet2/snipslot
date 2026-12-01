@@ -44,6 +44,14 @@ export const bookingsApi = {
   create: (input: NewBooking) =>
     api.post<{ booking: MyBooking }>('/bookings', input).then((r) => r.booking),
 
+  review: (id: string, rating: number, comment: string) =>
+    api
+      .post<{ booking: MyBooking }>(`/bookings/${id}/review`, {
+        rating,
+        ...(comment && { comment }),
+      })
+      .then((r) => r.booking),
+
   // Upcoming bookings are copied into IndexedDB so the list still opens offline
   async mine(scope: 'upcoming' | 'past'): Promise<MyBooking[]> {
     try {

@@ -2370,3 +2370,90 @@ svg {
     align-items: start;
   }
 }
+
+/* ---------- reviews and waitlist ---------- */
+.rating {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.stars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.stars legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+
+.stars label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  font-size: 1.9rem;
+  line-height: 1;
+  color: var(--line);
+  cursor: pointer;
+}
+
+.stars label.is-on {
+  color: #b45309;
+}
+
+/* covers the star, so the native focus and click behaviour stay */
+.stars input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.stars label:focus-within {
+  outline: 3px solid var(--ring);
+  border-radius: var(--radius-sm);
+}
+
+.reviews,
+.waitlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.reviews li {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 8px;
+}
+
+.review-comment {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.waitlist li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.waitlist li > span > * {
+  display: block;
+}
+
+.waitlist-join {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}

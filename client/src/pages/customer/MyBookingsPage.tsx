@@ -6,6 +6,8 @@ import { Spinner } from '../../components/Spinner';
 import { Modal } from '../../components/Modal';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Icon } from '../../components/Icon';
+import { ReviewForm } from '../../components/booking/ReviewForm';
+import { WaitlistSection } from '../../components/booking/WaitlistSection';
 import { RescheduleForm } from '../../components/booking/RescheduleForm';
 import { bookingsApi, type MyBooking } from '../../api/bookings';
 import { barbersApi, settingsApi } from '../../api/catalog';
@@ -41,6 +43,7 @@ export default function MyBookingsPage() {
 
   const [moving, setMoving] = useState<MyBooking | null>(null);
   const [cancelling, setCancelling] = useState<MyBooking | null>(null);
+  const [reviewing, setReviewing] = useState<MyBooking | null>(null);
 
   // changes made offline that have not reached the server yet, by booking id
   const outbox = useOutbox();
@@ -69,6 +72,14 @@ export default function MyBookingsPage() {
       notify(`Moved to ${formatShortDate(updated.start)} at ${formatTime(updated.start)}`);
     }
     setMoving(null);
+  };
+
+  const review = async (rating: number, comment: string) => {
+    if (!reviewing) return;
+    const updated = await bookingsApi.review(reviewing.id, rating, comment);
+    bookings.setData((list) => list?.map((b) => (b.id === updated.id ? updated : b)) ?? null);
+    setReviewing(null);
+    notify('Thanks for your review');
   };
 
   const cancel = async () => {
@@ -171,6 +182,24 @@ export default function MyBookingsPage() {
                 )}
               </div>
 
+              {b.status === 'completed' && (
+                <div className="item-actions">
+                  {b.review ? (
+                    <span className="rating" aria-label={`You gave ${b.review.rating} out of 5`}>
+                      <span aria-hidden="true">{'★'.repeat(b.review.rating)}</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => setReviewing(b)}
+                    >
+                      Rate this visit
+                    </button>
+                  )}
+                </div>
+              )}
+
               {tab === 'upcoming' && b.status === 'booked' && !pendingFor.has(b.id) && (
                 <div className="item-actions">
                   <a className="btn btn-ghost btn-sm" href={bookingsApi.calendarUrl(b.id)} download>
@@ -196,6 +225,14 @@ export default function MyBookingsPage() {
           ))}
         </ul>
       )}
+
+      {tab === 'upcoming' && <WaitlistSection />}
+
+      <Modal open={reviewing !== null} title="Rate your visit" onClose={() => setReviewing(null)}>
+        {reviewing && (
+          <ReviewForm booking={reviewing} onSubmit={review} onCancel={() => setReviewing(null)} />
+        )}
+      </Modal>
 
       <Modal open={moving !== null} title="Pick a new time" onClose={() => setMoving(null)}>
         {moving && movingBarber && extras.data ? (

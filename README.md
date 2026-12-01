@@ -120,6 +120,11 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 
 `GET /api/stats?days=7|28|84` (owner only) gives revenue, completed appointments, no-show rate, cancellations, busiest hours, and the most booked services and barbers, all in shop time. MongoDB works it out in one aggregation. Only completed appointments count as revenue, and each period is compared with the same weekdays before it, up to the same time of day. The dashboard says so when past appointments have not been marked yet.
 
+## Reviews and waitlist
+
+- A customer can rate a completed visit once. Other customers see the average per barber; the comment is only for the owner, on the dashboard.
+- When a day is fully booked, customers can join its waitlist. If a booking is cancelled or moved, everyone waiting whose service fits the gap is told at once (push, or email when no push arrives) and the first to book gets it. Entries disappear when the day is over.
+
 ## Emails and calendar
 
 - Customers get an email when a booking is made, moved or cancelled, with a calendar file for new times. The reminder goes by email only when no push reached any of their devices.

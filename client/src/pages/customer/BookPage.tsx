@@ -193,6 +193,16 @@ export default function BookPage() {
                 <PersonPhoto name={b.name} photoUrl={b.photoUrl} />
                 <span className="choice-main">
                   <strong>{b.name}</strong>
+                  {b.rating && (
+                    <span
+                      className="rating small"
+                      aria-label={`Rated ${b.rating.average} out of 5 by ${b.rating.count} customers`}
+                    >
+                      <span aria-hidden="true">
+                        ★ {b.rating.average.toFixed(1)} ({b.rating.count})
+                      </span>
+                    </span>
+                  )}
                   {b.bio && <span className="muted">{b.bio}</span>}
                   <span className="muted small">Works {formatWorkingDays(b.workingDays)}</span>
                 </span>

@@ -1,7 +1,8 @@
 import { bookingsApi, type Slot } from '../../api/bookings';
 import { useLoader } from '../../hooks/useLoader';
-import { formatTime, partOfDay } from '../../utils/format';
+import { formatTime, partOfDay, todayInShop } from '../../utils/format';
 import { Spinner } from '../Spinner';
+import { WaitlistJoin } from './WaitlistJoin';
 
 interface Props {
   serviceId: string;
@@ -33,7 +34,11 @@ export function SlotGrid({
   if (loading) return <Spinner label="Finding free times" />;
   if (error) return <p className="notice">{error}</p>;
   if (!slots || slots.length === 0) {
-    return <p className="empty-inline">No free times on this day. Try another day.</p>;
+    // today may simply be over, and someone moving a booking already has a time
+    if (date === todayInShop() || excludeBookingId) {
+      return <p className="empty-inline">No free times on this day. Try another day.</p>;
+    }
+    return <WaitlistJoin key={date} serviceId={serviceId} barberId={barberId} date={date} />;
   }
 
   const groups = new Map<string, Slot[]>();

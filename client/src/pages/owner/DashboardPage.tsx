@@ -144,6 +144,30 @@ export default function DashboardPage() {
             </section>
           )}
 
+          {data.reviews.length > 0 && (
+            <section className="card" aria-labelledby="reviews-title">
+              <h2 className="section-title" id="reviews-title">
+                Latest reviews
+              </h2>
+              <ul className="reviews">
+                {data.reviews.map((r) => (
+                  <li key={r.id}>
+                    <span className="rating" aria-label={`${r.rating} out of 5`}>
+                      <span aria-hidden="true">{'★'.repeat(r.rating)}</span>
+                    </span>
+                    <span>
+                      <strong>{r.customer}</strong>{' '}
+                      <span className="muted small">
+                        {r.service} with {r.barber}
+                      </span>
+                      {r.comment && <span className="review-comment">{r.comment}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {data.services.length > 0 && (
             <div className="dashboard-pair">
               <Ranking title="Popular services" items={data.services} />
