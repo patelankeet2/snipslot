@@ -8,6 +8,8 @@ export interface IService {
   price: number;
   photoUrl?: string;
   active: boolean;
+  // raised inside every booking transaction, see ServiceRepository.lockForBooking
+  bookingLock?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -31,6 +33,7 @@ const serviceSchema = new Schema<IService>(
     photoUrl: { type: String },
     // soft delete: old bookings still point at this service
     active: { type: Boolean, default: true },
+    bookingLock: { type: Number, select: false },
   },
   { timestamps: true, toJSON: jsonOptions },
 );

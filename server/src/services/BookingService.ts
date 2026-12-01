@@ -48,7 +48,7 @@ export class BookingService {
     if (!barber?.active) throw AppError.notFound('Barber not found');
 
     // times held for a payment that never came are free again
-    await this.deposits.releaseDue(barberId);
+    await this.deposits.releaseDueQuickly(barberId);
 
     const { start, end } = dayRange(date, settings.timezone);
     const booked = await this.bookings.findBookedBetween(barberId, start, end);
@@ -134,8 +134,11 @@ export class BookingService {
     const payment = await this.deposits.newPayment(service.price, start);
     if (payment) await this.deposits.assertMayHold(customerId);
 
-    const booking = await this.writeWithBarberHeld(barber.id, start, end, (session) =>
-      this.bookings.createInSession(
+    const booking = await this.writeWithBarberHeld(barber.id, start, end, async (session) => {
+      if (!(await this.services.lockForBooking(service.id, session))) {
+        throw AppError.notFound('Service not found');
+      }
+      return this.bookings.createInSession(
         {
           customer: new Types.ObjectId(customerId),
           barber: barber._id,
@@ -147,8 +150,8 @@ export class BookingService {
           payment,
         },
         session,
-      ),
-    );
+      );
+    });
     const detailed = await this.withDetails(booking);
     // with a deposit, the booking is only announced once it has been paid
     if (payment) {

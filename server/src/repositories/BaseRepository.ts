@@ -1,4 +1,10 @@
-import { isValidObjectId, type Model, type QueryFilter, type UpdateQuery } from 'mongoose';
+import {
+  isValidObjectId,
+  type ClientSession,
+  type Model,
+  type QueryFilter,
+  type UpdateQuery,
+} from 'mongoose';
 
 type SortSpec = Record<string, 1 | -1>;
 
@@ -26,21 +32,22 @@ export class BaseRepository<T> {
     return this.model.create(data);
   }
 
-  async updateById(id: string, update: UpdateQuery<T>) {
+  async updateById(id: string, update: UpdateQuery<T>, session: ClientSession | null = null) {
     if (!isValidObjectId(id)) return null;
     // runValidators so updates follow the same schema rules as creates
     return this.model.findByIdAndUpdate(id, update, {
       returnDocument: 'after',
       runValidators: true,
+      session,
     });
   }
 
-  async deleteById(id: string) {
+  async deleteById(id: string, session: ClientSession | null = null) {
     if (!isValidObjectId(id)) return null;
-    return this.model.findByIdAndDelete(id);
+    return this.model.findByIdAndDelete(id, { session });
   }
 
-  async count(filter: QueryFilter<T> = {}) {
-    return this.model.countDocuments(filter);
+  async count(filter: QueryFilter<T> = {}, session: ClientSession | null = null) {
+    return this.model.countDocuments(filter).session(session);
   }
 }

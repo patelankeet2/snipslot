@@ -2,6 +2,7 @@ import type { ServiceRepository } from '../repositories/ServiceRepository';
 import type { BookingRepository } from '../repositories/BookingRepository';
 import type { MediaService } from './MediaService';
 import type { ServiceInput } from '../validators/service.schemas';
+import { database } from '../config/db';
 import { AppError } from '../utils/AppError';
 
 // Business rules for the shop's service menu (haircuts, beard trims...)
@@ -46,17 +47,23 @@ export class CatalogService {
   // otherwise those bookings would point at nothing.
   async remove(id: string) {
     const service = await this.get(id);
-    const used = await this.bookings.count({ service: service._id });
+    if (!service.active) return { archived: true };
 
-    if (used > 0) {
-      service.active = false;
-      await service.save();
-      return { archived: true };
-    }
+    // held like a booking does, so nobody can book it in between
+    const archived = await database.transaction(async (session) => {
+      if (!(await this.services.lockForBooking(id, session))) {
+        throw AppError.conflict('This service was just changed. Please refresh.');
+      }
+      if ((await this.bookings.count({ service: service._id }, session)) > 0) {
+        await this.services.updateById(id, { active: false }, session);
+        return true;
+      }
+      await this.services.deleteById(id, session);
+      return false;
+    });
 
-    await this.services.deleteById(id);
-    void this.media.deletePhoto(service.photoUrl);
-    return { archived: false };
+    if (!archived) void this.media.deletePhoto(service.photoUrl);
+    return { archived };
   }
 
   // only accept photos that were uploaded through our own upload endpoint

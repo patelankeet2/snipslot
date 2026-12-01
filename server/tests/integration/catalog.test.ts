@@ -2,6 +2,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app';
 import { BookingModel } from '../../src/models/Booking';
+import { BarberModel } from '../../src/models/Barber';
+import { ServiceModel } from '../../src/models/Service';
 import { DEFAULT_OPENING_HOURS } from '../../src/repositories/SettingsRepository';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createUser, seedShop } from '../helpers/factory';
@@ -122,6 +124,50 @@ describe('barbers', () => {
     const { mia } = await seedShop();
     const res = await request(app).delete(`/api/barbers/${mia.id}`).set(auth);
     expect(res.body).toEqual({ archived: false });
+  });
+});
+
+describe('removing something while it is being booked', () => {
+  it.each(['barbers', 'services'])('never leaves a booking without its %s', async (what) => {
+    const owner = await createUser('owner');
+    const customer = await createUser('customer');
+    const { fade, jordan } = await seedShop();
+
+    for (let i = 0; i < 6; i++) {
+      await BookingModel.deleteMany({});
+      const back = { $set: { active: true, name: 'Back again', durationMin: 45, price: 45 } };
+      await BarberModel.updateOne(
+        { _id: jordan._id },
+        { $set: { active: true, name: 'Jordan' } },
+        { upsert: true },
+      );
+      await ServiceModel.updateOne({ _id: fade._id }, back, { upsert: true });
+
+      const book = request(app)
+        .post('/api/bookings')
+        .set(customer.auth)
+        .send({
+          serviceId: fade.id,
+          barberId: jordan.id,
+          start: new Date(Date.parse('2030-01-07T21:00:00Z') + i * 3_600_000).toISOString(),
+        })
+        .then((r) => r.status);
+      const remove = new Promise((resolve) => setTimeout(resolve, i * 8))
+        .then(() =>
+          request(app)
+            .delete(`/api/${what}/${what === 'barbers' ? jordan.id : fade.id}`)
+            .set(owner.auth),
+        )
+        .then((r) => r.status);
+      const [booked, removed] = await Promise.all([book, remove]);
+
+      expect([200, 409]).toContain(removed);
+      if (booked === 201) {
+        // a service may be archived, but must still exist
+        if (what === 'services') expect(await ServiceModel.findById(fade._id)).not.toBeNull();
+        else expect((await BarberModel.findById(jordan._id))?.active).toBe(true);
+      }
+    }
   });
 });
 
