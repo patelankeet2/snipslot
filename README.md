@@ -152,6 +152,19 @@ The owner can add a photo to each service and barber. The file goes to `POST /ap
 
 Only URLs from our own bucket are accepted when saving, and the old file is deleted from S3 when a photo is replaced or its service or barber is removed. The bucket blocks public access except for reading the `public/` folder, and the server uses an IAM user that can only put and delete objects in that folder. Without the S3 settings in `.env` the app still works and uploads answer 503.
 
+## Moving to several shops (in progress)
+
+`Shop` and `Membership` exist and every service, barber, booking and waitlist entry can carry a `shopId`. The app works the same with or without it. To move the data:
+
+```bash
+cd server
+npm run migrate:shops                                 # look only
+npm run migrate:shops -- --apply --db <database>      # back up, test the backup, move
+npm run migrate:shops -- --undo --db <database>       # back to one shop
+```
+
+The database name must be typed, and anything that does not end in `_dev` also needs `--live`. Running it again only fills in what is missing.
+
 ## Tests
 
 ```bash
