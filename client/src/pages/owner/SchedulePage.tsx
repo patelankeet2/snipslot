@@ -8,6 +8,7 @@ import { errorMessage } from '../../api/client';
 import { useLoader } from '../../hooks/useLoader';
 import { useToast } from '../../hooks/useToast';
 import { formatLongDate, formatPrice, formatTime, shiftDay, todayInShop } from '../../utils/format';
+import { depositText } from '../../utils/deposit';
 import type { Booking, BookingStatus } from '../../types';
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
@@ -130,10 +131,16 @@ export default function SchedulePage() {
                 <p className="muted">
                   {b.service.name} with {b.barber.name} · {formatPrice(b.priceAtBooking)}
                 </p>
+                {depositText(b) && b.payment?.status !== 'pending' && (
+                  <p className="muted small">{depositText(b)}</p>
+                )}
                 {b.notes && <p className="booking-notes">“{b.notes}”</p>}
               </div>
 
-              {b.status === 'booked' && (
+              {b.payment?.status === 'pending' && b.status === 'booked' && (
+                <span className="badge status-badge-no_show">Awaiting deposit</span>
+              )}
+              {b.status === 'booked' && b.payment?.status !== 'pending' && (
                 <div className="item-actions">
                   <button
                     type="button"

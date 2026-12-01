@@ -125,6 +125,16 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 - A customer can rate a completed visit once. Other customers see the average per barber; the comment is only for the owner, on the dashboard.
 - When a day is fully booked, customers can join its waitlist. If a booking is cancelled or moved, everyone waiting whose service fits the gap is told at once (push, or email when no push arrives) and the first to book gets it. Entries disappear when the day is over.
 
+## Deposits (Stripe, test mode)
+
+- The owner sets a deposit on the Barbers page. Customers pay it on Stripe's own page, so card details never reach this app.
+- While a customer pays, the time is held for 35 minutes with payment status `pending`. It only becomes a real booking, with messages to the owner and customer, once it is paid.
+- Payment is confirmed by a signed webhook (`POST /api/payments/webhook`) and again when the customer returns, so a sleeping API does not lose a payment. Every step only works from one state, so repeated messages change nothing.
+- Before an unpaid time is given back, its payment page is closed. A payment that still arrives late is refunded.
+- Cancelling at least 24 hours before refunds the deposit, and the shop cancelling always does. Moving a booking at the last moment does not bring the refund back.
+- A refund is recorded before it is sent and uses an idempotency key. The timer finishes refunds that were interrupted.
+- Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Only test keys are accepted: a live key stops the server on purpose. Without them, bookings need no deposit.
+
 ## Emails and calendar
 
 - Customers get an email when a booking is made, moved or cancelled, with a calendar file for new times. The reminder goes by email only when no push reached any of their devices.

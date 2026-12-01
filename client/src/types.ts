@@ -42,6 +42,16 @@ export interface ShopSettings {
   slotStepMin: number;
   reminderLeadMin: number;
   openingHours: OpeningHours[];
+  depositAmount?: number;
+  // false when the shop has not set up payments
+  paymentsEnabled?: boolean;
+}
+
+export interface Payment {
+  status: 'pending' | 'expired' | 'paid' | 'kept' | 'refund_pending' | 'refunded' | 'refund_failed';
+  amount: number;
+  checkoutUrl?: string;
+  movedLate?: boolean;
 }
 
 export type BookingStatus = 'booked' | 'cancelled' | 'completed' | 'no_show';
@@ -58,6 +68,7 @@ export interface Booking {
   priceAtBooking: number;
   notes?: string;
   review?: { rating: number; comment?: string };
+  payment?: Payment;
 }
 
 export interface WaitlistEntry {

@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Icon } from '../../components/Icon';
 import { PersonPhoto } from '../../components/PersonPhoto';
 import { BarberForm } from '../../components/owner/BarberForm';
+import { DepositCard } from '../../components/owner/DepositCard';
 import { HoursEditor } from '../../components/owner/HoursEditor';
 import { barbersApi, settingsApi, type BarberInput } from '../../api/catalog';
 import { errorMessage } from '../../api/client';
@@ -141,6 +142,7 @@ export default function BarbersPage() {
       )}
 
       {settings.data && <HoursEditor initial={settings.data.openingHours} />}
+      {settings.data?.paymentsEnabled && <DepositCard initial={settings.data.depositAmount ?? 0} />}
       {settings.error && <p className="notice">{settings.error}</p>}
 
       <Modal

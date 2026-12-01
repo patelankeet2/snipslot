@@ -28,6 +28,8 @@ export default defineConfig({
       command: 'npm run e2e:server',
       cwd: '../server',
       url: `${API_URL}/api/health`,
+      // the payment page sends people back to this address
+      env: { CLIENT_ORIGIN: APP_URL },
       timeout: 180_000,
       reuseExistingServer: false,
     },

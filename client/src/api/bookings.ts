@@ -41,8 +41,12 @@ export const bookingsApi = {
   },
 
   // Booking needs a live check that the slot is still free, so it is online only
+  // With a deposit the answer holds the address of the payment page
   create: (input: NewBooking) =>
-    api.post<{ booking: MyBooking }>('/bookings', input).then((r) => r.booking),
+    api.post<{ booking: MyBooking; checkoutUrl?: string }>('/bookings', input),
+  // back from the payment page: ask the server whether it was paid
+  refreshPayment: (id: string) =>
+    api.post<{ booking: MyBooking }>(`/bookings/${id}/payment/refresh`).then((r) => r.booking),
 
   review: (id: string, rating: number, comment: string) =>
     api

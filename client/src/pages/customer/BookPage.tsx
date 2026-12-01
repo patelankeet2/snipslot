@@ -20,6 +20,7 @@ import {
   formatTime,
   formatWorkingDays,
 } from '../../utils/format';
+import { depositFor } from '../../utils/deposit';
 import type { Barber, Service } from '../../types';
 
 const STEPS = ['Service', 'Barber', 'Time', 'Confirm'];
@@ -71,17 +72,24 @@ export default function BookPage() {
     setStep(2);
   };
 
+  const deposit = service && slot ? depositFor(settings, service.price, slot.start) : 0;
+
   const book = async () => {
     if (!service || !barber || !slot) return;
     setSubmitting(true);
     setError(null);
     try {
-      const booking = await bookingsApi.create({
+      const { booking, checkoutUrl } = await bookingsApi.create({
         serviceId: service.id,
         barberId: barber.id,
         start: slot.start,
         notes: notes.trim() || undefined,
       });
+      if (checkoutUrl) {
+        // Stripe's own page takes the payment and sends them back to My bookings
+        window.location.assign(checkoutUrl);
+        return;
+      }
       setConfirmed(booking);
       notify('Booking confirmed');
     } catch (err) {
@@ -286,6 +294,17 @@ export default function BookPage() {
               <dt>Price</dt>
               <dd className="price">{formatPrice(service.price)}</dd>
             </div>
+            {deposit > 0 && (
+              <div>
+                <dt>Deposit</dt>
+                <dd>
+                  {formatPrice(deposit)} now, the rest at the shop.{' '}
+                  <span className="muted small">
+                    Refunded if you cancel at least 24 hours before.
+                  </span>
+                </dd>
+              </div>
+            )}
           </dl>
 
           <div className="field">
@@ -316,7 +335,7 @@ export default function BookPage() {
               Change time
             </button>
             <button type="button" className="btn btn-primary" onClick={book} disabled={submitting}>
-              {submitting ? 'Booking...' : 'Confirm booking'}
+              {submitting ? 'Booking...' : deposit > 0 ? 'Continue to payment' : 'Confirm booking'}
             </button>
           </div>
         </div>

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { EmptyState } from '../../components/EmptyState';
 import { Spinner } from '../../components/Spinner';
@@ -23,6 +23,7 @@ import {
   formatShortDate,
   formatTime,
 } from '../../utils/format';
+import { depositText, refundNote } from '../../utils/deposit';
 import type { BookingStatus } from '../../types';
 
 type Tab = 'upcoming' | 'past';
@@ -55,6 +56,27 @@ export default function MyBookingsPage() {
     window.addEventListener(DATA_SYNCED, reload);
     return () => window.removeEventListener(DATA_SYNCED, reload);
   }, [reload]);
+
+  // Back from the payment page. The address is cleaned first, so a reload does nothing again.
+  const [params, setParams] = useSearchParams();
+  const handled = useRef(false);
+  useEffect(() => {
+    const result = params.get('deposit');
+    const id = params.get('booking');
+    if (!result || !id || handled.current) return;
+    handled.current = true;
+    setParams({}, { replace: true });
+    if (result !== 'paid') return;
+    bookingsApi
+      .refreshPayment(id)
+      .then((b) =>
+        b.payment?.status === 'paid'
+          ? notify('Deposit paid, you are booked in')
+          : notify('Your payment is still being processed', 'info'),
+      )
+      .catch((err) => notify(errorMessage(err), 'error'))
+      .finally(reload);
+  }, [params, setParams, notify, reload]);
 
   const reschedule = async (start: string) => {
     if (!moving) return;
@@ -164,7 +186,13 @@ export default function MyBookingsPage() {
               <div className="booking-info">
                 <div className="item-title">
                   <h2>{b.service.name}</h2>
-                  <span className={`badge status-badge-${b.status}`}>{STATUS_LABEL[b.status]}</span>
+                  {b.status === 'booked' && b.payment?.status === 'pending' ? (
+                    <span className="badge status-badge-no_show">Awaiting deposit</span>
+                  ) : (
+                    <span className={`badge status-badge-${b.status}`}>
+                      {STATUS_LABEL[b.status]}
+                    </span>
+                  )}
                 </div>
                 <p className="muted">
                   {formatShortDate(b.start)}, {formatTime(b.start)} to {formatTime(b.end)}
@@ -173,6 +201,7 @@ export default function MyBookingsPage() {
                   with {b.barber.name} · {formatDuration(b.service.durationMin)} ·{' '}
                   {formatPrice(b.priceAtBooking)}
                 </p>
+                {depositText(b) && <p className="muted small">{depositText(b)}</p>}
                 {b.notes && <p className="booking-notes">“{b.notes}”</p>}
                 {pendingFor.has(b.id) && (
                   <p className="pending-note">
@@ -202,16 +231,30 @@ export default function MyBookingsPage() {
 
               {tab === 'upcoming' && b.status === 'booked' && !pendingFor.has(b.id) && (
                 <div className="item-actions">
-                  <a className="btn btn-ghost btn-sm" href={bookingsApi.calendarUrl(b.id)} download>
-                    <Icon name="plus" size={16} /> Calendar
-                  </a>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => setMoving(b)}
-                  >
-                    <Icon name="calendar" size={16} /> Reschedule
-                  </button>
+                  {b.payment?.status === 'pending' ? (
+                    b.payment.checkoutUrl && (
+                      <a className="btn btn-primary btn-sm" href={b.payment.checkoutUrl}>
+                        Pay deposit
+                      </a>
+                    )
+                  ) : (
+                    <>
+                      <a
+                        className="btn btn-ghost btn-sm"
+                        href={bookingsApi.calendarUrl(b.id)}
+                        download
+                      >
+                        <Icon name="plus" size={16} /> Calendar
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setMoving(b)}
+                      >
+                        <Icon name="calendar" size={16} /> Reschedule
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     className="btn btn-danger btn-sm"
@@ -253,7 +296,7 @@ export default function MyBookingsPage() {
         title="Cancel this booking?"
         message={
           cancelling
-            ? `${cancelling.service.name} on ${formatShortDate(cancelling.start)} at ${formatTime(cancelling.start)} will be cancelled and the time freed up for someone else.`
+            ? `${cancelling.service.name} on ${formatShortDate(cancelling.start)} at ${formatTime(cancelling.start)} will be cancelled and the time freed up for someone else.${refundNote(cancelling)}`
             : ''
         }
         confirmLabel="Cancel booking"

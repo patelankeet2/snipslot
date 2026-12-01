@@ -42,7 +42,12 @@ export const barbersApi = {
 };
 
 export const settingsApi = {
-  get: () => api.get<{ settings: ShopSettings }>('/settings').then((r) => r.settings),
+  get: () =>
+    api
+      .get<{ settings: ShopSettings; paymentsEnabled?: boolean }>('/settings')
+      .then((r) => ({ ...r.settings, paymentsEnabled: r.paymentsEnabled === true })),
+  updateDeposit: (depositAmount: number) =>
+    api.put<{ settings: ShopSettings }>('/settings/deposit', { depositAmount }),
   // false when the shop has not set up an email provider
   emailEnabled: () =>
     api.get<{ emailEnabled?: boolean }>('/settings').then((r) => r.emailEnabled === true),
