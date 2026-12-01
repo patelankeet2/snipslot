@@ -6,12 +6,17 @@ import { createApp } from '../../src/app';
 import { BookingModel } from '../../src/models/Booking';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createUser, seedShop } from '../helpers/factory';
+import { FakePayments } from '../helpers/fakePayments';
+import { payments } from '../../src/config/payments';
 
 // The real API on an in-memory database, for the browser tests in /e2e.
 // A second port lets the tests reset the data and get a signed in session, so the
 // app itself needs no test login. None of this is part of the production build.
 const API_PORT = 4100;
 const CONTROL_PORT = 4101;
+
+const pay = new FakePayments(`http://localhost:${CONTROL_PORT}/pay`);
+payments.provider = pay;
 
 const control = express();
 control.use(express.json());
@@ -61,6 +66,19 @@ control.post('/fill-up', async (req, res) => {
     })),
   );
   res.status(204).end();
+});
+
+// stands in for Stripe's payment page
+control.get('/pay/:id', (req, res) => {
+  const { id } = req.params;
+  const { cancelUrl } = pay.sessions.get(id)!.request;
+  res.send(
+    `<h1>Test payment page</h1><a href="/pay/${id}/done">Pay</a> <a href="${cancelUrl}">Back</a>`,
+  );
+});
+
+control.get('/pay/:id/done', (req, res) => {
+  res.redirect(pay.pay(req.params.id).request.successUrl);
 });
 
 async function start() {

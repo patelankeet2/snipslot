@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import type { BookingEventData, BookingEventName } from '../events/bookingEvents';
+import type { BookingEventData, MessageEventName } from '../events/bookingEvents';
 import { buildCalendarFile } from '../utils/calendar';
 
 export interface EmailContent {
@@ -16,6 +16,23 @@ const escapeHtml = (value: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 
+// one extra sentence about the money, when there was a deposit
+function depositNote({ deposit }: BookingEventData) {
+  if (!deposit) return '';
+  const amount = `$${deposit.amount.toFixed(2)}`;
+  switch (deposit.status) {
+    case 'paid':
+      return ` Your ${amount} deposit is paid and comes off the price.`;
+    case 'kept':
+      return ` Your ${amount} deposit was not refunded, because there was less than 24 hours notice.`;
+    case 'refund_pending':
+    case 'refunded':
+      return ` Your ${amount} deposit is being refunded.`;
+    default:
+      return '';
+  }
+}
+
 // Wording of the emails a customer gets, next to NotificationFactory for pushes
 export class EmailFactory {
   constructor(
@@ -23,7 +40,7 @@ export class EmailFactory {
     private readonly timezone = 'Pacific/Auckland',
   ) {}
 
-  create(event: BookingEventName, data: BookingEventData): EmailContent {
+  create(event: MessageEventName, data: BookingEventData): EmailContent {
     const at = DateTime.fromJSDate(data.start)
       .setZone(this.timezone)
       .setLocale('en-NZ')
@@ -33,7 +50,12 @@ export class EmailFactory {
 
     switch (event) {
       case 'booking.created':
-        return this.build('Your booking is confirmed', `${what}, ${at}.`, data, true);
+        return this.build(
+          'Your booking is confirmed',
+          `${what}, ${at}.${depositNote(data)}`,
+          data,
+          true,
+        );
       case 'booking.rescheduled':
         return this.build(
           byShop ? 'The shop moved your booking' : 'Your booking has moved',
@@ -44,7 +66,7 @@ export class EmailFactory {
       case 'booking.cancelled':
         return this.build(
           byShop ? 'The shop cancelled your booking' : 'Your booking is cancelled',
-          `${what}, ${at}, is cancelled. Please remove it from your calendar if you added it.`,
+          `${what}, ${at}, is cancelled. Please remove it from your calendar if you added it.${depositNote(data)}`,
           data,
           false,
         );

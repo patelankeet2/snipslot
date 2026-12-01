@@ -14,6 +14,7 @@ export interface IShopSettings {
   timezone: string;
   slotStepMin: number;
   reminderLeadMin: number;
+  depositAmount: number; // dollars, 0 = no deposit
   openingHours: IOpeningHours[];
   updatedAt: Date;
 }
@@ -39,6 +40,7 @@ const shopSettingsSchema = new Schema<IShopSettings>(
     timezone: { type: String, default: 'Pacific/Auckland' },
     slotStepMin: { type: Number, default: 15, enum: [5, 10, 15, 20, 30] },
     reminderLeadMin: { type: Number, default: 60, min: 15, max: 1440 },
+    depositAmount: { type: Number, default: 0, min: 0, max: 100 },
     openingHours: { type: [openingHoursSchema], default: [] },
   },
   { timestamps: true, toJSON: jsonOptions },

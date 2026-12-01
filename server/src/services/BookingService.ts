@@ -4,6 +4,7 @@ import type { BookingRepository } from '../repositories/BookingRepository';
 import type { SettingsRepository } from '../repositories/SettingsRepository';
 import type { ServiceRepository } from '../repositories/ServiceRepository';
 import type { BarberRepository } from '../repositories/BarberRepository';
+import type { DepositService } from './DepositService';
 import type { BookingDoc } from '../models/Booking';
 import type { Role } from '../models/User';
 import type {
@@ -32,6 +33,7 @@ export class BookingService {
     private readonly settings: SettingsRepository,
     private readonly services: ServiceRepository,
     private readonly barbers: BarberRepository,
+    private readonly deposits: DepositService,
   ) {}
 
   // ---------- slots ----------
@@ -44,6 +46,9 @@ export class BookingService {
     ]);
     if (!service?.active) throw AppError.notFound('Service not found');
     if (!barber?.active) throw AppError.notFound('Barber not found');
+
+    // times held for a payment that never came are free again
+    await this.deposits.releaseDue(barberId);
 
     const { start, end } = dayRange(date, settings.timezone);
     const booked = await this.bookings.findBookedBetween(barberId, start, end);
@@ -126,6 +131,9 @@ export class BookingService {
       input.start,
     );
 
+    const payment = await this.deposits.newPayment(service.price, start);
+    if (payment) await this.deposits.assertMayHold(customerId);
+
     const booking = await this.writeWithBarberHeld(barber.id, start, end, (session) =>
       this.bookings.createInSession(
         {
@@ -136,14 +144,19 @@ export class BookingService {
           end,
           priceAtBooking: service.price,
           notes: input.notes,
+          payment,
         },
         session,
       ),
     );
     const detailed = await this.withDetails(booking);
+    // with a deposit, the booking is only announced once it has been paid
+    if (payment) {
+      return { booking: detailed, checkoutUrl: await this.deposits.startCheckout(detailed) };
+    }
     // let listeners (eg push to the owner) react without the booking code knowing about them
     bookingEvents.emit('booking.created', toEventData(detailed, 'customer'));
-    return detailed;
+    return { booking: detailed };
   }
 
   listForCustomer(customerId: string, scope: 'upcoming' | 'past') {
@@ -157,13 +170,16 @@ export class BookingService {
 
   async getCalendarEvent(id: string, actor: Actor) {
     const booking = await this.getForActor(id, actor);
-    if (booking.status !== 'booked') throw AppError.conflict('This booking is not active');
+    if (booking.status !== 'booked' || booking.payment?.status === 'pending') {
+      throw AppError.conflict('This booking is not active');
+    }
     return toEventData(booking, actor.role);
   }
 
   async reschedule(id: string, actor: Actor, input: BookingRescheduleInput) {
     const booking = await this.findOwned(id, actor);
     this.assertChangeable(booking);
+    this.assertPaid(booking);
 
     const barberId = input.barberId ?? booking.barber.toString();
     const { barber, start, end } = await this.claimSlot(
@@ -175,6 +191,7 @@ export class BookingService {
 
     const previousStart = booking.start;
     const previousBarberId = booking.barber.toString();
+    const late = this.deposits.isLateMove(booking, actor.role === 'owner');
     // a new time means a new reminder
     const moved = await this.writeWithBarberHeld(
       barber.id,
@@ -184,7 +201,14 @@ export class BookingService {
         this.assertStillBooked(
           await this.bookings.updateIfBooked(
             id,
-            { barber: barber._id, start, end, reminderSent: false },
+            {
+              barber: barber._id,
+              start,
+              end,
+              reminderSent: false,
+              ...(late && { 'payment.movedLate': true }),
+            },
+            booking.payment?.status,
             session,
           ),
         ),
@@ -209,16 +233,39 @@ export class BookingService {
     return this.withDetails(reviewed);
   }
 
+  // The customer is back from the payment page
+  async refreshPayment(id: string, actor: Actor) {
+    await this.deposits.refresh(await this.findOwned(id, actor));
+    return this.getForActor(id, actor);
+  }
+
   // Cancelling keeps the record (status "cancelled") so the history stays complete
   async cancel(id: string, actor: Actor) {
-    const booking = await this.findOwned(id, actor);
+    let booking = await this.findOwned(id, actor);
     this.assertChangeable(booking);
 
+    // Not paid yet: just give the time back, unless the payment came in this very moment
+    if (booking.payment?.status === 'pending') {
+      const result = await this.deposits.release(booking);
+      booking = await this.findOwned(id, actor);
+      if (result === 'released') return this.withDetails(booking);
+    }
+
+    const outcome = this.deposits.outcomeOfCancel(booking, actor.role === 'owner');
     const cancelled = this.assertStillBooked(
-      await this.bookings.updateIfBooked(id, { status: 'cancelled', cancelledAt: new Date() }),
+      await this.bookings.updateIfBooked(
+        id,
+        {
+          status: 'cancelled',
+          cancelledAt: new Date(),
+          ...(outcome && { 'payment.status': outcome }),
+        },
+        booking.payment?.status,
+      ),
     );
     const detailed = await this.withDetails(cancelled);
     bookingEvents.emit('booking.cancelled', toEventData(detailed, actor.role));
+    if (outcome === 'refund_pending') return (await this.deposits.refund(detailed)) ?? detailed;
     return detailed;
   }
 
@@ -248,7 +295,10 @@ export class BookingService {
       throw AppError.badRequest('You can only update bookings from today or earlier');
     }
 
-    const updated = this.assertStillBooked(await this.bookings.updateIfBooked(id, { status }));
+    this.assertPaid(booking);
+    const updated = this.assertStillBooked(
+      await this.bookings.updateIfBooked(id, { status }, booking.payment?.status),
+    );
     return this.withDetails(updated);
   }
 
@@ -270,6 +320,12 @@ export class BookingService {
     }
     if (booking.start <= new Date()) {
       throw AppError.badRequest('This appointment has already started');
+    }
+  }
+
+  private assertPaid(booking: BookingDoc) {
+    if (booking.payment?.status === 'pending') {
+      throw AppError.conflict('The deposit for this booking has not been paid yet');
     }
   }
 

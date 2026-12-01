@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import type { BookingRepository } from '../repositories/BookingRepository';
 import type { SettingsRepository } from '../repositories/SettingsRepository';
+import type { DepositService } from '../services/DepositService';
 import { bookingEvents } from '../events/bookingEvents';
 import { toEventData } from '../events/toEventData';
 import { logger } from '../utils/logger';
@@ -15,6 +16,7 @@ export class ReminderJob {
   constructor(
     private readonly bookings: BookingRepository,
     private readonly settings: SettingsRepository,
+    private readonly deposits?: DepositService,
   ) {}
 
   async run(now = new Date()) {
@@ -31,6 +33,8 @@ export class ReminderJob {
     }
 
     this.lastRunAt = new Date();
+    // same timer: give unpaid times back and finish refunds that were interrupted
+    await this.deposits?.maintain();
     if (reminded > 0) logger.info(`Reminder job sent ${reminded} reminder(s)`);
     return { reminded };
   }

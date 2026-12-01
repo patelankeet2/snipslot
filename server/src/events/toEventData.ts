@@ -22,6 +22,9 @@ export function toEventData(
     start: booking.start,
     end: booking.end,
     updatedAt: booking.updatedAt,
+    ...(booking.payment && {
+      deposit: { amount: booking.payment.amount, status: booking.payment.status },
+    }),
     actorRole,
   };
 }

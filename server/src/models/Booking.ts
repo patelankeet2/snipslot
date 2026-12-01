@@ -4,6 +4,26 @@ import { jsonOptions } from './schemaOptions';
 export const BOOKING_STATUSES = ['booked', 'cancelled', 'completed', 'no_show'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
+export const PAYMENT_STATUSES = [
+  'pending', // time is held, waiting for the customer to pay
+  'expired', // never paid, the time was given back
+  'paid',
+  'kept', // cancelled too late for a refund
+  'refund_pending',
+  'refunded',
+  'refund_failed',
+] as const;
+
+export interface IPayment {
+  status: (typeof PAYMENT_STATUSES)[number];
+  amount: number; // dollars
+  expiresAt: Date; // when an unpaid time is given back
+  checkoutUrl?: string;
+  sessionId?: string;
+  paymentId?: string;
+  movedLate?: boolean;
+}
+
 export interface IBooking {
   customer: Types.ObjectId;
   barber: Types.ObjectId;
@@ -16,6 +36,7 @@ export interface IBooking {
   notes?: string;
   reminderSent: boolean;
   cancelledAt?: Date;
+  payment?: IPayment;
   // left by the customer after a completed visit, at most once
   review?: { rating: number; comment?: string; createdAt: Date };
   createdAt: Date;
@@ -34,6 +55,30 @@ const bookingSchema = new Schema<IBooking>(
     notes: { type: String, trim: true, maxlength: 300 },
     reminderSent: { type: Boolean, default: false },
     cancelledAt: { type: Date },
+    payment: {
+      type: new Schema<IPayment>(
+        {
+          status: { type: String, enum: PAYMENT_STATUSES, required: true },
+          amount: { type: Number, required: true, min: 1 },
+          expiresAt: { type: Date, required: true },
+          checkoutUrl: { type: String },
+          sessionId: { type: String },
+          paymentId: { type: String },
+          movedLate: { type: Boolean },
+        },
+        {
+          _id: false,
+          // the provider's ids are of no use to a browser
+          toJSON: {
+            transform: (_doc: unknown, ret: Record<string, unknown>) => {
+              delete ret.sessionId;
+              delete ret.paymentId;
+              return ret;
+            },
+          },
+        },
+      ),
+    },
     review: {
       type: new Schema(
         {
@@ -59,6 +104,8 @@ bookingSchema.index(
 bookingSchema.index({ barber: 1, start: 1, end: 1 });
 // "my bookings" for a customer
 bookingSchema.index({ customer: 1, start: -1 });
+// unpaid holds and unfinished refunds
+bookingSchema.index({ 'payment.status': 1, 'payment.expiresAt': 1 }, { sparse: true });
 // average rating per barber
 bookingSchema.index({ barber: 1, 'review.rating': 1 });
 // dashboard figures over a range of days, all barbers

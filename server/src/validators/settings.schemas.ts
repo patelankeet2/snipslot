@@ -22,4 +22,8 @@ export const hoursUpdateSchema = z.object({
   slotStepMin: z.union([z.literal(10), z.literal(15), z.literal(20), z.literal(30)]).optional(),
 });
 
+export const depositUpdateSchema = z.object({
+  depositAmount: z.number().int('Whole dollars only').min(0).max(100, 'At most $100'),
+});
+
 export type HoursInput = z.infer<typeof hoursUpdateSchema>;

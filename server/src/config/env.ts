@@ -36,6 +36,11 @@ const envSchema = z.object({
   // Customer emails through Brevo. Optional: without them the app works, just without emails.
   BREVO_API_KEY: z.string().optional(),
   EMAIL_FROM: z.union([z.literal(''), z.email()]).optional(),
+  // Deposits through Stripe. Optional, and test keys only: a live key stops the app on purpose.
+  STRIPE_SECRET_KEY: z
+    .union([z.literal(''), z.string().regex(/^(sk|rk)_test_/, 'Use a Stripe TEST key')])
+    .optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -61,6 +66,7 @@ export const env = {
   cronEnabled: raw.ENABLE_CRON === 'true',
   uploadsEnabled: Boolean(raw.S3_BUCKET && raw.AWS_ACCESS_KEY_ID && raw.AWS_SECRET_ACCESS_KEY),
   clientOrigins: splitList(raw.CLIENT_ORIGIN),
+  paymentsEnabled: Boolean(raw.STRIPE_SECRET_KEY && raw.STRIPE_WEBHOOK_SECRET),
   emailEnabled: Boolean(raw.BREVO_API_KEY && raw.EMAIL_FROM),
   // used for links in emails; the first allowed origin is the public address of the app
   appUrl: splitList(raw.CLIENT_ORIGIN)[0] ?? 'http://localhost:5173',

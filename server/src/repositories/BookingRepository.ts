@@ -1,8 +1,14 @@
-import { Types, type ClientSession, type PipelineStage } from 'mongoose';
+import {
+  isValidObjectId,
+  Types,
+  type ClientSession,
+  type PipelineStage,
+  type UpdateQuery,
+} from 'mongoose';
 import { BarberModel } from '../models/Barber';
 import { ServiceModel } from '../models/Service';
 import { BaseRepository } from './BaseRepository';
-import { BookingModel, type IBooking } from '../models/Booking';
+import { BookingModel, type IBooking, type IPayment } from '../models/Booking';
 
 export interface StatusTotal {
   _id: string;
@@ -40,6 +46,15 @@ const ranked = (field: 'service' | 'barber', from: string): PipelineStage.FacetP
   { $sort: { count: -1, name: 1 } },
 ];
 
+// held times are not real bookings (yet), so figures and reminders leave them out
+const NOT_A_HOLD = { 'payment.status': { $nin: ['pending', 'expired'] as const } };
+
+const WITH_NAMES = [
+  { path: 'customer', select: 'name email picture' },
+  { path: 'barber', select: 'name' },
+  { path: 'service', select: 'name durationMin' },
+];
+
 export class BookingRepository extends BaseRepository<IBooking> {
   constructor() {
     super(BookingModel);
@@ -73,12 +88,108 @@ export class BookingRepository extends BaseRepository<IBooking> {
 
   // Only changes a booking that is still active, checked in the same step as the write.
   // Returns null if someone else cancelled or finished it first.
-  updateIfBooked(id: string, changes: Partial<IBooking>, session: ClientSession | null = null) {
+  // The payment must also still be as we read it, since that decides about refunds.
+  updateIfBooked(
+    id: string,
+    changes: UpdateQuery<IBooking>['$set'],
+    payment: IPayment['status'] | undefined,
+    session: ClientSession | null = null,
+  ) {
     return this.model.findOneAndUpdate(
-      { _id: new Types.ObjectId(id), status: 'booked' },
+      // null also matches bookings without a payment
+      { _id: new Types.ObjectId(id), status: 'booked', 'payment.status': payment ?? null },
       { $set: changes },
       { returnDocument: 'after', runValidators: true, session },
     );
+  }
+
+  // ---------- deposits ----------
+
+  countHolds(customerId: string) {
+    return this.model.countDocuments({
+      customer: new Types.ObjectId(customerId),
+      status: 'booked',
+      'payment.status': 'pending',
+    });
+  }
+
+  async findBySession(id: string, sessionId: string) {
+    // the id comes from outside, and one that is not ours must not look like a failure
+    if (!isValidObjectId(id)) return null;
+    return this.findOne({ _id: id, 'payment.sessionId': sessionId });
+  }
+
+  findDueHolds(now: Date, barberId?: string) {
+    return this.model.find({
+      status: 'booked',
+      'payment.status': 'pending',
+      'payment.expiresAt': { $lte: now },
+      ...(barberId ? { barber: new Types.ObjectId(barberId) } : {}),
+    });
+  }
+
+  findUnfinishedRefunds() {
+    return this.model.find({ 'payment.status': 'refund_pending' }).limit(50);
+  }
+
+  setCheckout(id: string, sessionId: string, checkoutUrl: string) {
+    return this.model.updateOne(
+      { _id: id },
+      { $set: { 'payment.sessionId': sessionId, 'payment.checkoutUrl': checkoutUrl } },
+    );
+  }
+
+  // Each of these only works from the one state it belongs to, so repeated or late
+  // messages from the payment provider change nothing. Null means it did not apply.
+  confirmDeposit(id: string, sessionId: string, paymentId?: string) {
+    return this.model
+      .findOneAndUpdate(
+        {
+          _id: id,
+          status: 'booked',
+          'payment.status': 'pending',
+          'payment.sessionId': sessionId,
+        },
+        {
+          $set: { 'payment.status': 'paid', 'payment.paymentId': paymentId },
+          $unset: { 'payment.checkoutUrl': 1 },
+        },
+        { returnDocument: 'after' },
+      )
+      .populate(WITH_NAMES);
+  }
+
+  releaseHold(id: string) {
+    return this.model
+      .findOneAndUpdate(
+        { _id: id, status: 'booked', 'payment.status': 'pending' },
+        {
+          $set: { status: 'cancelled', cancelledAt: new Date(), 'payment.status': 'expired' },
+          $unset: { 'payment.checkoutUrl': 1 },
+        },
+        { returnDocument: 'after' },
+      )
+      .populate(WITH_NAMES);
+  }
+
+  refundLatePayment(id: string, sessionId: string, paymentId?: string) {
+    return this.model.findOneAndUpdate(
+      { _id: id, 'payment.status': 'expired', 'payment.sessionId': sessionId },
+      { $set: { 'payment.status': 'refund_pending', 'payment.paymentId': paymentId } },
+      { returnDocument: 'after' },
+    );
+  }
+
+  async setRefund(id: string, to: 'refunded' | 'refund_failed') {
+    if (!isValidObjectId(id)) return null;
+    const from = to === 'refunded' ? ['refund_pending'] : ['refund_pending', 'refunded'];
+    return this.model
+      .findOneAndUpdate(
+        { _id: id, 'payment.status': { $in: from as IPayment['status'][] } },
+        { $set: { 'payment.status': to } },
+        { returnDocument: 'after' },
+      )
+      .populate(WITH_NAMES);
   }
 
   // upcoming = still booked and not finished yet, past = everything else
@@ -87,7 +198,11 @@ export class BookingRepository extends BaseRepository<IBooking> {
     const filter =
       scope === 'upcoming'
         ? { customer, status: 'booked' as const, end: { $gte: now } }
-        : { customer, $or: [{ status: { $ne: 'booked' as const } }, { end: { $lt: now } }] };
+        : {
+            customer,
+            ...NOT_A_HOLD,
+            $or: [{ status: { $ne: 'booked' as const } }, { end: { $lt: now } }],
+          };
 
     return this.model
       .find(filter)
@@ -100,7 +215,7 @@ export class BookingRepository extends BaseRepository<IBooking> {
   // every booking that starts inside the window, with names filled in for display
   findForDay(from: Date, to: Date) {
     return this.model
-      .find({ start: { $gte: from, $lt: to } })
+      .find({ start: { $gte: from, $lt: to }, 'payment.status': { $ne: 'expired' } })
       .sort({ start: 1 })
       .populate('customer', 'name email picture')
       .populate('barber', 'name')
@@ -112,7 +227,7 @@ export class BookingRepository extends BaseRepository<IBooking> {
   claimDueReminder(now: Date, until: Date) {
     return this.model
       .findOneAndUpdate(
-        { status: 'booked', reminderSent: false, start: { $gt: now, $lte: until } },
+        { status: 'booked', reminderSent: false, start: { $gt: now, $lte: until }, ...NOT_A_HOLD },
         { $set: { reminderSent: true } },
         { returnDocument: 'after', sort: { start: 1 } },
       )
@@ -124,7 +239,7 @@ export class BookingRepository extends BaseRepository<IBooking> {
   // Everything the dashboard shows, worked out by MongoDB in one round trip
   async statsBetween(from: Date, to: Date, timezone: string): Promise<StatsRow> {
     const [row] = await this.model.aggregate<StatsRow>([
-      { $match: { start: { $gte: from, $lt: to } } },
+      { $match: { start: { $gte: from, $lt: to }, ...NOT_A_HOLD } },
       {
         $facet: {
           totals: [{ $group: BY_STATUS }],
@@ -159,7 +274,7 @@ export class BookingRepository extends BaseRepository<IBooking> {
 
   statusTotals(from: Date, to: Date) {
     return this.model.aggregate<StatusTotal>([
-      { $match: { start: { $gte: from, $lt: to } } },
+      { $match: { start: { $gte: from, $lt: to }, ...NOT_A_HOLD } },
       { $group: BY_STATUS },
     ]);
   }
@@ -206,6 +321,7 @@ export class BookingRepository extends BaseRepository<IBooking> {
   countUnmarked(from: Date, now: Date) {
     return this.model.countDocuments({
       status: 'booked',
+      ...NOT_A_HOLD,
       start: { $gte: from, $lt: now },
       end: { $lte: now },
     });

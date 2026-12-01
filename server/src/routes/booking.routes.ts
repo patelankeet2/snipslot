@@ -18,6 +18,7 @@ import {
   getSchedule,
   myBookings,
   rescheduleBooking,
+  refreshPayment,
   reviewBooking,
   updateBookingStatus,
 } from '../controllers/booking.controller';
@@ -48,6 +49,7 @@ router.put(
 );
 router.delete('/:id', validate({ params: idParamSchema }), cancelBooking);
 
+router.post('/:id/payment/refresh', validate({ params: idParamSchema }), refreshPayment);
 router.post(
   '/:id/review',
   requireRole('customer'),

@@ -1,4 +1,4 @@
-import type { BookingEventData, BookingEventName } from '../events/bookingEvents';
+import type { BookingEventData, MessageEventName } from '../events/bookingEvents';
 import type { EmailContent, EmailFactory } from '../notifications/EmailFactory';
 import type { UserRepository } from '../repositories/UserRepository';
 import type { EmailSender } from './EmailSender';
@@ -16,7 +16,7 @@ export class EmailService {
     return this.sender !== null;
   }
 
-  notifyCustomer(event: BookingEventName, data: BookingEventData) {
+  notifyCustomer(event: MessageEventName, data: BookingEventData) {
     return this.send(data.customerId, () => this.factory.create(event, data));
   }
 

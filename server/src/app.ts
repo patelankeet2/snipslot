@@ -7,6 +7,7 @@ import { httpLogger } from './middleware/httpLogger';
 import { rejectNoSqlOperators } from './middleware/sanitize';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import apiRoutes from './routes';
+import { paymentWebhook } from './controllers/payment.controller';
 
 export function createApp() {
   const app = express();
@@ -22,6 +23,12 @@ export function createApp() {
       origin: env.clientOrigins,
       credentials: true, // allow the auth cookie to be sent
     }),
+  );
+  // before express.json, because the signature is checked against the raw bytes
+  app.post(
+    '/api/payments/webhook',
+    express.raw({ type: 'application/json', limit: '500kb' }),
+    paymentWebhook,
   );
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

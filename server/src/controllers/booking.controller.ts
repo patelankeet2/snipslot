@@ -21,9 +21,14 @@ export async function reviewBooking(req: Request, res: Response) {
   res.status(201).json({ booking });
 }
 
+export async function refreshPayment(req: Request, res: Response) {
+  const booking = await bookingService.refreshPayment(String(req.params.id), actor(req));
+  res.json({ booking });
+}
+
 export async function createBooking(req: Request, res: Response) {
-  const booking = await bookingService.create(req.user!.id, req.body);
-  res.status(201).json({ booking });
+  const result = await bookingService.create(req.user!.id, req.body);
+  res.status(201).json(result);
 }
 
 export async function myBookings(req: Request, res: Response) {

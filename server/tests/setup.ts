@@ -23,5 +23,7 @@ Object.assign(process.env, {
   AWS_SECRET_ACCESS_KEY: 'test-secret-key',
   BREVO_API_KEY: '',
   EMAIL_FROM: '',
+  STRIPE_SECRET_KEY: '',
+  STRIPE_WEBHOOK_SECRET: '',
   LOG_LEVEL: 'error',
 });

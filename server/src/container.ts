@@ -1,4 +1,6 @@
 import { env } from './config/env';
+import { payments } from './config/payments';
+import { DepositService } from './services/DepositService';
 import { UserRepository } from './repositories/UserRepository';
 import { ServiceRepository } from './repositories/ServiceRepository';
 import { BarberRepository } from './repositories/BarberRepository';
@@ -44,11 +46,18 @@ export const catalogService = new CatalogService(
 export const barberService = new BarberService(barberRepository, bookingRepository, mediaService);
 export const settingsService = new SettingsService(settingsRepository);
 export const statsService = new StatsService(bookingRepository, settingsRepository);
+export const depositService = new DepositService(
+  bookingRepository,
+  settingsRepository,
+  payments,
+  env.appUrl,
+);
 export const bookingService = new BookingService(
   bookingRepository,
   settingsRepository,
   serviceRepository,
   barberRepository,
+  depositService,
 );
 
 // push notifications and the reminder job
@@ -71,4 +80,4 @@ export const waitlistService = new WaitlistService(
   emailService,
   emailFactory,
 );
-export const reminderJob = new ReminderJob(bookingRepository, settingsRepository);
+export const reminderJob = new ReminderJob(bookingRepository, settingsRepository, depositService);

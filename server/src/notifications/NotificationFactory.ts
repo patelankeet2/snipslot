@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import type { BookingEventData, BookingEventName } from '../events/bookingEvents';
+import type { BookingEventData, MessageEventName } from '../events/bookingEvents';
 
 // What the service worker receives and turns into a notification
 export interface PushPayload {
@@ -17,7 +17,7 @@ const when = (start: Date, timezone: string) =>
 export class NotificationFactory {
   constructor(private readonly timezone = 'Pacific/Auckland') {}
 
-  create(event: BookingEventName, data: BookingEventData): PushPayload {
+  create(event: MessageEventName, data: BookingEventData): PushPayload {
     const at = when(data.start, this.timezone);
 
     switch (event) {

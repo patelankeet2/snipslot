@@ -17,6 +17,12 @@ export function registerWaitlistListener(waitlist: WaitlistService) {
     ),
   );
   bookingEvents.on(
+    'booking.released',
+    safely('booking.released', (data) =>
+      waitlist.timeFreed(data.barberId, data.start, data.customerId),
+    ),
+  );
+  bookingEvents.on(
     'booking.rescheduled',
     safely('booking.rescheduled', async (data) => {
       await waitlist.stopWaiting(data.customerId, data.barberId, data.start);

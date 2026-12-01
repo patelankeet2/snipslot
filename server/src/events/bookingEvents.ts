@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events';
+import type { IPayment } from '../models/Booking';
 
 // Observer pattern: the booking service only announces what happened.
 // Whoever cares (push notifications today, maybe email or analytics later)
@@ -14,6 +15,7 @@ export interface BookingEventData {
   start: Date;
   end: Date;
   updatedAt: Date;
+  deposit?: { amount: number; status: IPayment['status'] };
   // who triggered it, so we do not notify people about their own actions
   actorRole: 'customer' | 'owner' | 'system';
 }
@@ -23,9 +25,14 @@ export interface BookingEvents {
   'booking.rescheduled': BookingEventData & { previousStart: Date; previousBarberId: string };
   'booking.cancelled': BookingEventData;
   'booking.reminder': BookingEventData;
+  // a held time that was never paid for; not a booking, so nobody is told it was cancelled
+  'booking.released': BookingEventData;
 }
 
 export type BookingEventName = keyof BookingEvents;
+
+// the events people get a message about
+export type MessageEventName = Exclude<BookingEventName, 'booking.released'>;
 
 // A thin typed wrapper so emit / on both check the event name and its data
 class BookingEventBus {
