@@ -1,6 +1,44 @@
-import { Types, type ClientSession } from 'mongoose';
+import { Types, type ClientSession, type PipelineStage } from 'mongoose';
+import { BarberModel } from '../models/Barber';
+import { ServiceModel } from '../models/Service';
 import { BaseRepository } from './BaseRepository';
 import { BookingModel, type IBooking } from '../models/Booking';
+
+export interface StatusTotal {
+  _id: string;
+  count: number;
+  revenue: number;
+}
+
+interface RankedRow {
+  _id: Types.ObjectId;
+  name: string;
+  count: number;
+  revenue: number;
+}
+
+export interface StatsRow {
+  totals: StatusTotal[];
+  daily: { _id: string; revenue: number; completed: number }[];
+  hours: { _id: { weekday: number; hour: number }; count: number }[];
+  services: RankedRow[];
+  barbers: RankedRow[];
+}
+
+// price of the booking if it was completed, otherwise nothing
+const EARNED = { $cond: [{ $eq: ['$status', 'completed'] }, '$priceAtBooking', 0] };
+const DONE = { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] };
+const BY_STATUS = { _id: '$status', count: { $sum: 1 }, revenue: { $sum: EARNED } };
+
+// bookings per service or barber, most booked first, with the name filled in
+const ranked = (field: 'service' | 'barber', from: string): PipelineStage.FacetPipelineStage[] => [
+  { $match: { status: { $ne: 'cancelled' } } },
+  { $group: { _id: `$${field}`, count: { $sum: 1 }, revenue: { $sum: EARNED } } },
+  { $lookup: { from, localField: '_id', foreignField: '_id', as: 'found' } },
+  { $set: { name: { $ifNull: [{ $first: '$found.name' }, 'Removed'] } } },
+  { $unset: 'found' },
+  { $sort: { count: -1, name: 1 } },
+];
 
 export class BookingRepository extends BaseRepository<IBooking> {
   constructor() {
@@ -81,6 +119,58 @@ export class BookingRepository extends BaseRepository<IBooking> {
       .populate('customer', 'name')
       .populate('barber', 'name')
       .populate('service', 'name');
+  }
+
+  // Everything the dashboard shows, worked out by MongoDB in one round trip
+  async statsBetween(from: Date, to: Date, timezone: string): Promise<StatsRow> {
+    const [row] = await this.model.aggregate<StatsRow>([
+      { $match: { start: { $gte: from, $lt: to } } },
+      {
+        $facet: {
+          totals: [{ $group: BY_STATUS }],
+          daily: [
+            {
+              $group: {
+                _id: { $dateToString: { date: '$start', format: '%Y-%m-%d', timezone } },
+                revenue: { $sum: EARNED },
+                completed: { $sum: DONE },
+              },
+            },
+          ],
+          hours: [
+            { $match: { status: { $ne: 'cancelled' } } },
+            {
+              $group: {
+                _id: {
+                  weekday: { $dayOfWeek: { date: '$start', timezone } },
+                  hour: { $hour: { date: '$start', timezone } },
+                },
+                count: { $sum: 1 },
+              },
+            },
+          ],
+          services: ranked('service', ServiceModel.collection.name),
+          barbers: ranked('barber', BarberModel.collection.name),
+        },
+      },
+    ]);
+    return row;
+  }
+
+  statusTotals(from: Date, to: Date) {
+    return this.model.aggregate<StatusTotal>([
+      { $match: { start: { $gte: from, $lt: to } } },
+      { $group: BY_STATUS },
+    ]);
+  }
+
+  // finished appointments the owner has not marked as completed or no-show
+  countUnmarked(from: Date, now: Date) {
+    return this.model.countDocuments({
+      status: 'booked',
+      start: { $gte: from, $lt: now },
+      end: { $lte: now },
+    });
   }
 
   // active bookings for a barber inside a window, used to work out free slots

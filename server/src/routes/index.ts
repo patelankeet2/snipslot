@@ -8,6 +8,7 @@ import bookingRoutes from './booking.routes';
 import slotRoutes from './slot.routes';
 import pushRoutes from './push.routes';
 import jobRoutes from './job.routes';
+import statsRoutes from './stats.routes';
 import uploadRoutes from './upload.routes';
 import { apiLimiter } from '../middleware/rateLimit';
 
@@ -27,5 +28,6 @@ router.use('/slots', slotRoutes);
 router.use('/bookings', bookingRoutes);
 router.use('/push', pushRoutes);
 router.use('/uploads', uploadRoutes);
+router.use('/stats', statsRoutes);
 
 export default router;

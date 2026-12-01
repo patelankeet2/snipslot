@@ -37,5 +37,10 @@ export const myBookingsQuerySchema = z.object({
   scope: z.enum(['upcoming', 'past']).default('upcoming'),
 });
 
+// whole weeks only, so a period is compared with the same weekdays before it
+export const statsQuerySchema = z.object({
+  days: z.enum(['7', '28', '84']).default('28'),
+});
+
 export type BookingCreateInput = z.infer<typeof bookingCreateSchema>;
 export type BookingRescheduleInput = z.infer<typeof bookingRescheduleSchema>;

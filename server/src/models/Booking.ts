@@ -47,6 +47,8 @@ bookingSchema.index(
 bookingSchema.index({ barber: 1, start: 1, end: 1 });
 // "my bookings" for a customer
 bookingSchema.index({ customer: 1, start: -1 });
+// dashboard figures over a range of days, all barbers
+bookingSchema.index({ start: 1, status: 1 });
 // reminder job looks for upcoming bookings that have not been reminded yet
 bookingSchema.index({ status: 1, reminderSent: 1, start: 1 });
 

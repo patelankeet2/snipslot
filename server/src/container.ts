@@ -9,6 +9,7 @@ import { AuthService } from './services/AuthService';
 import { CatalogService } from './services/CatalogService';
 import { BarberService } from './services/BarberService';
 import { SettingsService } from './services/SettingsService';
+import { StatsService } from './services/StatsService';
 import { BookingService } from './services/BookingService';
 import { MediaService } from './services/MediaService';
 import { PushSubscriptionRepository } from './repositories/PushSubscriptionRepository';
@@ -40,6 +41,7 @@ export const catalogService = new CatalogService(
 );
 export const barberService = new BarberService(barberRepository, bookingRepository, mediaService);
 export const settingsService = new SettingsService(settingsRepository);
+export const statsService = new StatsService(bookingRepository, settingsRepository);
 export const bookingService = new BookingService(
   bookingRepository,
   settingsRepository,
