@@ -173,6 +173,9 @@ export default function MyBookingsPage() {
 
               {tab === 'upcoming' && b.status === 'booked' && !pendingFor.has(b.id) && (
                 <div className="item-actions">
+                  <a className="btn btn-ghost btn-sm" href={bookingsApi.calendarUrl(b.id)} download>
+                    <Icon name="plus" size={16} /> Calendar
+                  </a>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"

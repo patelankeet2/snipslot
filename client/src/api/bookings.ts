@@ -1,4 +1,5 @@
 import { api, NetworkError } from './client';
+import { config } from '../config';
 import type { MyBooking } from '../types';
 import { getUpcoming, saveUpcoming } from '../offline/bookingCache';
 import { enqueue } from '../offline/outbox';
@@ -25,6 +26,8 @@ export type ChangeResult = { queued: false; booking: MyBooking } | { queued: tru
 const describe = (b: MyBooking) => `${b.service.name} on ${formatShortDate(b.start)}`;
 
 export const bookingsApi = {
+  calendarUrl: (id: string) => `${config.apiBase}/api/bookings/${id}/calendar.ics`,
+
   slots: (params: {
     serviceId: string;
     barberId: string;

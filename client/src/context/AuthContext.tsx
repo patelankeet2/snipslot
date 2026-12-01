@@ -91,9 +91,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [updateUser]);
 
+  const updateProfile = useCallback(
+    async (changes: Pick<User, 'emailUpdates'>) => updateUser(await authApi.updateMe(changes)),
+    [updateUser],
+  );
+
   const value = useMemo(
-    () => ({ user, loading, signIn, signOut }),
-    [user, loading, signIn, signOut],
+    () => ({ user, loading, signIn, signOut, updateProfile }),
+    [user, loading, signIn, signOut, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

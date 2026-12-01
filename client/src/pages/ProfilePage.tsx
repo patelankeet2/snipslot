@@ -4,6 +4,7 @@ import { PageHeader } from '../components/PageHeader';
 import { Icon } from '../components/Icon';
 import { InstallCard } from '../components/InstallCard';
 import { NotificationsCard } from '../components/NotificationsCard';
+import { EmailCard } from '../components/EmailCard';
 import { useAuth } from '../hooks/useAuth';
 
 export default function ProfilePage() {
@@ -44,6 +45,8 @@ export default function ProfilePage() {
       </div>
 
       <NotificationsCard />
+
+      <EmailCard />
 
       <InstallCard />
 

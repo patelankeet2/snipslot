@@ -6,6 +6,7 @@ export interface AuthContextValue {
   loading: boolean;
   signIn: (credential: string) => Promise<User>;
   signOut: () => Promise<void>;
+  updateProfile: (changes: Pick<User, 'emailUpdates'>) => Promise<void>;
 }
 
 // kept apart from the provider component so React fast refresh works

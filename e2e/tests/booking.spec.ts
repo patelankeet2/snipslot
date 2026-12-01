@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { book, bookingsOf, expect, pickDayAndTime, pickSlot, test } from './fixtures';
 
@@ -52,6 +53,18 @@ test('two people confirm overlapping times: one wins, the other is asked to pick
   expect(outcomes.filter(Boolean)).toHaveLength(1);
   const saved = [...(await bookingsOf(aroha, 'upcoming')), ...(await bookingsOf(tane, 'upcoming'))];
   expect(saved).toHaveLength(1);
+});
+
+test('a booking can be saved to a calendar', async ({ openAs }) => {
+  const page = await openAs('aroha');
+  await book(page, '10:00 am');
+  await page.getByRole('link', { name: 'View my bookings' }).click();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Calendar' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('snipslot-booking.ics');
+  expect(await readFile(await file.path(), 'utf8')).toContain('SUMMARY:Skin Fade with Jordan');
 });
 
 test('a customer moves a booking', async ({ openAs }) => {
