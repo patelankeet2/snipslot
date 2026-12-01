@@ -235,6 +235,46 @@ describe('times that are never paid for', () => {
     expect((await load(id)).status).toBe('booked');
   });
 
+  it('answer clearly when the provider is down', async () => {
+    const s = await setup();
+    const { id } = (await s.book()).body.booking;
+    pay.down = true;
+    const refresh = request(app).post(`/api/bookings/${id}/payment/refresh`).set(s.aroha.auth);
+    for (const res of [await cancel(id, s.aroha.auth), await refresh]) {
+      expect(res.status).toBe(503);
+      expect(res.body.error.code).toBe('PAYMENT_UNAVAILABLE');
+    }
+    // nothing was lost: still held, and can be cancelled once it is back
+    pay.down = false;
+    expect((await cancel(id, s.aroha.auth)).status).toBe(200);
+  });
+
+  it('do not slow down the free times when the provider hangs', async () => {
+    const s = await setup();
+    const { id } = (await s.book()).body.booking;
+    await makeDue(id);
+    let answer: () => void = () => undefined;
+    const real = pay.getSession.bind(pay);
+    pay.getSession = async (sid) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return real(sid);
+    };
+    const date = DateTime.fromJSDate(at(10)).setZone('Pacific/Auckland').toISODate();
+    const started = Date.now();
+    const res = await request(app)
+      .get(`/api/slots?serviceId=${s.fade.id}&barberId=${s.jordan.id}&date=${date}`)
+      .set(s.aroha.auth);
+    expect(res.status).toBe(200);
+    expect(Date.now() - started).toBeLessThan(4000);
+    // the held time is not offered while it is unclear whether it was paid
+    expect(res.body.slots.map((x: { start: string }) => x.start)).not.toContain(
+      at(10).toISOString(),
+    );
+    pay.getSession = real;
+    answer();
+    await vi.waitFor(async () => expect((await load(id)).payment!.status).toBe('expired'));
+  });
+
   it('are refunded if a payment still arrives after the time was given back', async () => {
     const s = await setup();
     const { id } = (await s.book()).body.booking;

@@ -19,6 +19,13 @@ const NO_DEPOSIT_WITHIN = 2 * HOUR;
 const REFUND_NOTICE = 24 * HOUR;
 const MAX_HOLDS = 2;
 
+const unavailable = () =>
+  new AppError(
+    503,
+    'Payments are not available right now, please try again shortly',
+    'PAYMENT_UNAVAILABLE',
+  );
+
 const problem = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 // Everything about the money side of a booking. While a deposit is unpaid the booking
@@ -72,11 +79,7 @@ export class DepositService {
     } catch (err) {
       logger.error('Could not start a deposit payment', { message: problem(err) });
       await this.bookings.releaseHold(booking.id);
-      throw new AppError(
-        503,
-        'Payments are not available right now, please try again shortly',
-        'PAYMENT_UNAVAILABLE',
-      );
+      throw unavailable();
     }
   }
 
@@ -115,7 +118,7 @@ export class DepositService {
   async refresh(booking: BookingDoc) {
     const { status, sessionId } = booking.payment ?? {};
     if (status === 'pending' && sessionId) {
-      await this.settle(await this.provider().getSession(sessionId));
+      await this.settle(await this.ask((provider) => provider.getSession(sessionId)));
     }
   }
 
@@ -124,13 +127,17 @@ export class DepositService {
   async release(booking: BookingDoc): Promise<'paid' | 'released'> {
     const sessionId = booking.payment?.sessionId;
     if (sessionId) {
-      const provider = this.provider();
-      let session = await provider.getSession(sessionId);
+      let session = await this.ask((provider) => provider.getSession(sessionId));
       if (session.status === 'open') {
-        await provider.closeSession(sessionId).catch(() => undefined);
-        session = await provider.getSession(sessionId);
+        session = await this.ask(async (provider) => {
+          // fails when it was paid or closed this moment; the next line tells which
+          await provider.closeSession(sessionId).catch(() => undefined);
+          return provider.getSession(sessionId);
+        });
       }
-      if (session.status === 'open') throw new Error('The payment page could not be closed');
+      if (session.status === 'open') {
+        throw AppError.conflict('Your payment is still being processed, please try again shortly');
+      }
       if (session.status === 'paid') {
         await this.settle(session);
         return 'paid';
@@ -138,6 +145,20 @@ export class DepositService {
     }
     await this.giveBack(booking.id);
     return 'released';
+  }
+
+  // For people waiting to see the free times: if the provider is slow they get the list
+  // without the held times, and the check carries on in the background.
+  async releaseDueQuickly(barberId: string) {
+    const work = this.releaseDue(barberId).catch((err) =>
+      logger.warn('Could not check held times', { message: problem(err) }),
+    );
+    let timer: NodeJS.Timeout | undefined;
+    const enough = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, 2000);
+    });
+    await Promise.race([work, enough]);
+    clearTimeout(timer);
   }
 
   async releaseDue(barberId?: string, now = new Date()) {
@@ -203,6 +224,17 @@ export class DepositService {
   private async giveBack(bookingId: string) {
     const released = await this.bookings.releaseHold(bookingId);
     if (released) bookingEvents.emit('booking.released', toEventData(released, 'system'));
+  }
+
+  // A question the customer is waiting for, with a clear message when nobody answers
+  private async ask<T>(question: (provider: PaymentProvider) => Promise<T>) {
+    const provider = this.provider();
+    try {
+      return await question(provider);
+    } catch (err) {
+      logger.error('The payment provider did not answer', { message: problem(err) });
+      throw unavailable();
+    }
   }
 
   private provider() {
