@@ -19,21 +19,21 @@ export class WaitlistRepository extends BaseRepository<IWaitlistEntry> {
   join(
     { customerId, barberId, serviceId, date }: WaitlistKey,
     expiresAt: Date,
-    shopId?: Types.ObjectId,
+    shopId: Types.ObjectId,
   ) {
     return this.model
       .findOneAndUpdate(
         { customer: id(customerId), barber: id(barberId), service: id(serviceId), date },
-        { $setOnInsert: { expiresAt, ...(shopId && { shopId }) } },
+        { $setOnInsert: { expiresAt, shopId } },
         { upsert: true, returnDocument: 'after' },
       )
       .populate('barber', 'name')
       .populate('service', 'name');
   }
 
-  findForCustomer(customerId: string) {
+  findForCustomer(shopId: Types.ObjectId, customerId: string) {
     return this.model
-      .find({ customer: id(customerId), expiresAt: { $gt: new Date() } })
+      .find({ shopId, customer: id(customerId), expiresAt: { $gt: new Date() } })
       .sort({ date: 1 })
       .populate('barber', 'name')
       .populate('service', 'name');
@@ -57,8 +57,8 @@ export class WaitlistRepository extends BaseRepository<IWaitlistEntry> {
     );
   }
 
-  leave(entryId: string, customerId: string) {
-    return this.model.findOneAndDelete({ _id: id(entryId), customer: id(customerId) });
+  leave(shopId: Types.ObjectId, entryId: string, customerId: string) {
+    return this.model.findOneAndDelete({ _id: id(entryId), shopId, customer: id(customerId) });
   }
 
   leaveDay(customerId: string, barberId: string, date: string) {

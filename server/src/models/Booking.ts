@@ -116,5 +116,18 @@ bookingSchema.index({ start: 1, status: 1 });
 // reminder job looks for upcoming bookings that have not been reminded yet
 bookingSchema.index({ status: 1, reminderSent: 1, start: 1 });
 
+// A booking always belongs to its barber's shop: filled in when missing, refused when different
+bookingSchema.pre('validate', async function () {
+  if (!this.isNew && !this.isModified('barber') && !this.isModified('shopId')) return;
+  const barber = await model('Barber').findById(this.barber).select('shopId').lean<{
+    shopId?: Types.ObjectId;
+  }>();
+  if (!barber?.shopId) return;
+  if (!this.shopId) this.shopId = barber.shopId;
+  else if (!this.shopId.equals(barber.shopId)) {
+    this.invalidate('shopId', 'A booking must be in the same shop as its barber');
+  }
+});
+
 export type BookingDoc = HydratedDocument<IBooking>;
 export const BookingModel = model<IBooking>('Booking', bookingSchema);

@@ -193,12 +193,18 @@ export class BookingRepository extends BaseRepository<IBooking> {
   }
 
   // upcoming = still booked and not finished yet, past = everything else
-  findForCustomer(customerId: string, scope: 'upcoming' | 'past', now = new Date()) {
+  findForCustomer(
+    shopId: Types.ObjectId,
+    customerId: string,
+    scope: 'upcoming' | 'past',
+    now = new Date(),
+  ) {
     const customer = new Types.ObjectId(customerId);
     const filter =
       scope === 'upcoming'
-        ? { customer, status: 'booked' as const, end: { $gte: now } }
+        ? { shopId, customer, status: 'booked' as const, end: { $gte: now } }
         : {
+            shopId,
             customer,
             ...NOT_A_HOLD,
             $or: [{ status: { $ne: 'booked' as const } }, { end: { $lt: now } }],
@@ -213,9 +219,9 @@ export class BookingRepository extends BaseRepository<IBooking> {
   }
 
   // every booking that starts inside the window, with names filled in for display
-  findForDay(from: Date, to: Date) {
+  findForDay(shopId: Types.ObjectId, from: Date, to: Date) {
     return this.model
-      .find({ start: { $gte: from, $lt: to }, 'payment.status': { $ne: 'expired' } })
+      .find({ shopId, start: { $gte: from, $lt: to }, 'payment.status': { $ne: 'expired' } })
       .sort({ start: 1 })
       .populate('customer', 'name email picture')
       .populate('barber', 'name')
@@ -224,10 +230,16 @@ export class BookingRepository extends BaseRepository<IBooking> {
 
   // Grab one booking that is due a reminder and mark it in the same step.
   // Doing both at once means two job runs can never remind the same booking twice.
-  claimDueReminder(now: Date, until: Date) {
+  claimDueReminder(shopId: Types.ObjectId, now: Date, until: Date) {
     return this.model
       .findOneAndUpdate(
-        { status: 'booked', reminderSent: false, start: { $gt: now, $lte: until }, ...NOT_A_HOLD },
+        {
+          shopId,
+          status: 'booked',
+          reminderSent: false,
+          start: { $gt: now, $lte: until },
+          ...NOT_A_HOLD,
+        },
         { $set: { reminderSent: true } },
         { returnDocument: 'after', sort: { start: 1 } },
       )
@@ -237,9 +249,14 @@ export class BookingRepository extends BaseRepository<IBooking> {
   }
 
   // Everything the dashboard shows, worked out by MongoDB in one round trip
-  async statsBetween(from: Date, to: Date, timezone: string): Promise<StatsRow> {
+  async statsBetween(
+    shopId: Types.ObjectId,
+    from: Date,
+    to: Date,
+    timezone: string,
+  ): Promise<StatsRow> {
     const [row] = await this.model.aggregate<StatsRow>([
-      { $match: { start: { $gte: from, $lt: to }, ...NOT_A_HOLD } },
+      { $match: { shopId, start: { $gte: from, $lt: to }, ...NOT_A_HOLD } },
       {
         $facet: {
           totals: [{ $group: BY_STATUS }],
@@ -272,9 +289,9 @@ export class BookingRepository extends BaseRepository<IBooking> {
     return row;
   }
 
-  statusTotals(from: Date, to: Date) {
+  statusTotals(shopId: Types.ObjectId, from: Date, to: Date) {
     return this.model.aggregate<StatusTotal>([
-      { $match: { start: { $gte: from, $lt: to }, ...NOT_A_HOLD } },
+      { $match: { shopId, start: { $gte: from, $lt: to }, ...NOT_A_HOLD } },
       { $group: BY_STATUS },
     ]);
   }
@@ -289,13 +306,13 @@ export class BookingRepository extends BaseRepository<IBooking> {
   }
 
   // average and number of ratings per barber
-  async ratings() {
+  async ratings(shopId: Types.ObjectId) {
     const rows = await this.model.aggregate<{
       _id: Types.ObjectId;
       average: number;
       count: number;
     }>([
-      { $match: { 'review.rating': { $gte: 1 } } },
+      { $match: { shopId, 'review.rating': { $gte: 1 } } },
       { $group: { _id: '$barber', average: { $avg: '$review.rating' }, count: { $sum: 1 } } },
     ]);
     return new Map(
@@ -307,9 +324,9 @@ export class BookingRepository extends BaseRepository<IBooking> {
   }
 
   // newest reviews of visits in a period, with names for the owner
-  latestReviews(from: Date, to: Date, limit = 10) {
+  latestReviews(shopId: Types.ObjectId, from: Date, to: Date, limit = 10) {
     return this.model
-      .find({ start: { $gte: from, $lt: to }, 'review.rating': { $gte: 1 } })
+      .find({ shopId, start: { $gte: from, $lt: to }, 'review.rating': { $gte: 1 } })
       .sort({ 'review.createdAt': -1 })
       .limit(limit)
       .populate('customer', 'name')
@@ -318,8 +335,9 @@ export class BookingRepository extends BaseRepository<IBooking> {
   }
 
   // finished appointments the owner has not marked as completed or no-show
-  countUnmarked(from: Date, now: Date) {
+  countUnmarked(shopId: Types.ObjectId, from: Date, now: Date) {
     return this.model.countDocuments({
+      shopId,
       status: 'booked',
       ...NOT_A_HOLD,
       start: { $gte: from, $lt: now },

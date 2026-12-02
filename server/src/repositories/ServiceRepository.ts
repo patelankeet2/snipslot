@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import { BaseRepository } from './BaseRepository';
 import { ServiceModel, type IService } from '../models/Service';
 
@@ -9,8 +9,8 @@ export class ServiceRepository extends BaseRepository<IService> {
 
   // The menu is read far more than it changes, so these reads may go to a
   // secondary node in the replica set and take load off the primary.
-  findActive() {
-    return this.model.find({ active: true }).sort({ name: 1 }).read('secondaryPreferred');
+  findActive(shopId: Types.ObjectId) {
+    return this.model.find({ shopId, active: true }).sort({ name: 1 }).read('secondaryPreferred');
   }
 
   // Makes booking a service and deleting it conflict, so a booking never points at nothing.
@@ -24,7 +24,7 @@ export class ServiceRepository extends BaseRepository<IService> {
     return result.matchedCount === 1;
   }
 
-  findAll() {
-    return this.model.find().sort({ active: -1, name: 1 });
+  findAll(shopId: Types.ObjectId) {
+    return this.model.find({ shopId }).sort({ active: -1, name: 1 });
   }
 }

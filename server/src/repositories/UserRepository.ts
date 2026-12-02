@@ -13,8 +13,4 @@ export class UserRepository extends BaseRepository<IUser> {
   findByEmail(email: string) {
     return this.model.findOne({ email: email.toLowerCase() });
   }
-
-  findOwners() {
-    return this.model.find({ role: 'owner' });
-  }
 }
