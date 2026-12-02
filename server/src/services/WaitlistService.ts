@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon';
 import type { WaitlistRepository, WaitlistKey } from '../repositories/WaitlistRepository';
-import type { SettingsRepository } from '../repositories/SettingsRepository';
+import type { ShopRepository } from '../repositories/ShopRepository';
+import type { ShopDoc } from '../models/Shop';
 import type { EmailFactory } from '../notifications/EmailFactory';
 import type { BookingService } from './BookingService';
 import type { EmailService } from './EmailService';
@@ -18,54 +19,62 @@ type Named = { _id: unknown; name?: string };
 export class WaitlistService {
   constructor(
     private readonly waitlist: WaitlistRepository,
-    private readonly settings: SettingsRepository,
+    private readonly shops: ShopRepository,
     private readonly bookings: BookingService,
     private readonly push: PushService,
     private readonly emails: EmailService,
     private readonly emailFactory: EmailFactory,
   ) {}
 
-  async join(key: WaitlistKey) {
-    const { timezone } = await this.settings.get();
+  async join(shop: ShopDoc, key: WaitlistKey) {
+    const { timezone } = shop;
     const today = todayIn(timezone);
     const last = DateTime.fromISO(today).plus({ days: MAX_DAYS_AHEAD }).toISODate()!;
     if (key.date < today || key.date > last) {
       throw AppError.badRequest('Pick a day in the next two months');
     }
 
-    const day = await this.bookings.getFreeSlots(key.serviceId, key.barberId, key.date);
+    const day = await this.bookings.getFreeSlots(shop, key.serviceId, key.barberId, key.date);
     if (!day.open) throw AppError.badRequest('There are no appointments on that day');
     if (day.slots.length > 0) {
       throw AppError.conflict('There are free times on that day, you can book one now');
     }
 
-    const mine = await this.waitlist.findForCustomer(key.customerId);
+    const mine = await this.waitlist.findForCustomer(shop._id, key.customerId);
     if (mine.length >= MAX_ENTRIES) {
       throw AppError.conflict(`You can wait for up to ${MAX_ENTRIES} days at a time`);
     }
-    return this.waitlist.join(key, dayRange(key.date, timezone).end, day.barber.shopId);
+    return this.waitlist.join(key, dayRange(key.date, timezone).end, shop._id);
   }
 
-  listFor(customerId: string) {
-    return this.waitlist.findForCustomer(customerId);
+  listFor(shop: ShopDoc, customerId: string) {
+    return this.waitlist.findForCustomer(shop._id, customerId);
   }
 
-  async leave(entryId: string, customerId: string) {
-    if (!(await this.waitlist.leave(entryId, customerId))) {
+  async leave(shop: ShopDoc, entryId: string, customerId: string) {
+    if (!(await this.waitlist.leave(shop._id, entryId, customerId))) {
       throw AppError.notFound('You are not on that waitlist');
     }
   }
 
   // They found a time on that day, so they are not waiting for it any more
-  async stopWaiting(customerId: string, barberId: string, start: Date) {
-    await this.waitlist.leaveDay(customerId, barberId, await this.dayOf(start));
+  async stopWaiting(shopId: string, customerId: string, barberId: string, start: Date) {
+    const shop = await this.shops.findById(shopId);
+    if (shop) await this.waitlist.leaveDay(customerId, barberId, this.dayOf(start, shop));
   }
 
   // A booking went away. Everyone waiting for that day is told at once and the first
   // to book gets the time, which is fairer than holding it for someone who may be asleep.
-  async timeFreed(barberId: string, start: Date, causedBy?: string, now = new Date()) {
-    if (start <= now) return 0;
-    const date = await this.dayOf(start);
+  async timeFreed(
+    shopId: string,
+    barberId: string,
+    start: Date,
+    causedBy?: string,
+    now = new Date(),
+  ) {
+    const shop = await this.shops.findById(shopId);
+    if (!shop || start <= now) return 0;
+    const date = this.dayOf(start, shop);
     const waiting = await this.waitlist.findWaiting(barberId, date);
     let told = 0;
 
@@ -77,7 +86,7 @@ export class WaitlistService {
       const barber = entry.barber as unknown as Named;
       // a short gap may still be too small for a long service
       const fits = await this.bookings
-        .getFreeSlots(String(service._id), barberId, date)
+        .getFreeSlots(shop, String(service._id), barberId, date)
         .then((day) => day.slots.length > 0)
         .catch(() => false); // service or barber has been removed
       if (!fits) continue;
@@ -121,8 +130,7 @@ export class WaitlistService {
     }
   }
 
-  private async dayOf(start: Date) {
-    const { timezone } = await this.settings.get();
-    return DateTime.fromJSDate(start).setZone(timezone).toISODate()!;
+  private dayOf(start: Date, shop: ShopDoc) {
+    return DateTime.fromJSDate(start).setZone(shop.timezone).toISODate()!;
   }
 }

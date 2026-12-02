@@ -1,6 +1,6 @@
 import type { BookingDoc, IPayment } from '../models/Booking';
 import type { BookingRepository } from '../repositories/BookingRepository';
-import type { SettingsRepository } from '../repositories/SettingsRepository';
+import type { ShopDoc } from '../models/Shop';
 import type { PaymentProvider, PaymentSession } from './PaymentProvider';
 import { bookingEvents } from '../events/bookingEvents';
 import { toEventData } from '../events/toEventData';
@@ -33,7 +33,6 @@ const problem = (err: unknown) => (err instanceof Error ? err.message : String(e
 export class DepositService {
   constructor(
     private readonly bookings: BookingRepository,
-    private readonly settings: SettingsRepository,
     private readonly payments: { provider: PaymentProvider | null },
     private readonly appUrl: string,
   ) {}
@@ -43,9 +42,16 @@ export class DepositService {
   }
 
   // The unpaid payment a new booking starts with, or undefined when none is needed
-  async newPayment(price: number, start: Date, now = new Date()): Promise<IPayment | undefined> {
-    if (!this.enabled || start.getTime() - now.getTime() < NO_DEPOSIT_WITHIN) return undefined;
-    const { depositAmount } = await this.settings.get();
+  // Only shops allowed to take deposits through this account ask for one.
+  async newPayment(
+    shop: ShopDoc,
+    price: number,
+    start: Date,
+    now = new Date(),
+  ): Promise<IPayment | undefined> {
+    if (!this.enabled || !shop.depositsAllowed) return undefined;
+    if (start.getTime() - now.getTime() < NO_DEPOSIT_WITHIN) return undefined;
+    const { depositAmount } = shop;
     const amount = Math.min(depositAmount ?? 0, price);
     if (amount < 1) return undefined;
     return { status: 'pending', amount, expiresAt: new Date(now.getTime() + HOLD_FOR) };

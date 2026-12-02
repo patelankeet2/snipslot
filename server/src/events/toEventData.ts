@@ -13,6 +13,7 @@ export function toEventData(
   const barber = booking.barber as unknown as Named;
 
   return {
+    shopId: String(booking.shopId),
     bookingId: booking.id,
     customerId: String(customer?._id ?? customer),
     customerName: customer?.name ?? 'A customer',

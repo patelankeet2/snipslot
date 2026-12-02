@@ -1,6 +1,7 @@
 import type { ServiceRepository } from '../repositories/ServiceRepository';
 import type { BookingRepository } from '../repositories/BookingRepository';
-import type { ShopRepository } from '../repositories/ShopRepository';
+import type { ShopDoc } from '../models/Shop';
+import { inShop } from '../utils/inShop';
 import type { MediaService } from './MediaService';
 import type { ServiceInput } from '../validators/service.schemas';
 import { database } from '../config/db';
@@ -12,28 +13,27 @@ export class CatalogService {
     private readonly services: ServiceRepository,
     private readonly bookings: BookingRepository,
     private readonly media: MediaService,
-    private readonly shops: ShopRepository,
   ) {}
 
   // customers only see what can be booked, the owner can ask for everything
-  list(includeInactive: boolean) {
-    return includeInactive ? this.services.findAll() : this.services.findActive();
+  list(shop: ShopDoc, includeInactive: boolean) {
+    return includeInactive ? this.services.findAll(shop._id) : this.services.findActive(shop._id);
   }
 
-  async get(id: string) {
+  async get(shop: ShopDoc, id: string) {
     const service = await this.services.findById(id);
-    if (!service) throw AppError.notFound('Service not found');
+    if (!service || !inShop(service, shop)) throw AppError.notFound('Service not found');
     return service;
   }
 
-  async create(input: ServiceInput) {
+  async create(shop: ShopDoc, input: ServiceInput) {
     this.assertOwnPhoto(input.photoUrl);
-    return this.services.create({ ...input, shopId: await this.shops.firstShopId() });
+    return this.services.create({ ...input, shopId: shop._id });
   }
 
-  async update(id: string, changes: Partial<ServiceInput>) {
+  async update(shop: ShopDoc, id: string, changes: Partial<ServiceInput>) {
     this.assertOwnPhoto(changes.photoUrl);
-    const before = await this.get(id);
+    const before = await this.get(shop, id);
 
     const service = await this.services.updateById(id, changes);
     if (!service) throw AppError.notFound('Service not found');
@@ -47,8 +47,8 @@ export class CatalogService {
 
   // A service that already has bookings is archived instead of deleted,
   // otherwise those bookings would point at nothing.
-  async remove(id: string) {
-    const service = await this.get(id);
+  async remove(shop: ShopDoc, id: string) {
+    const service = await this.get(shop, id);
     if (!service.active) return { archived: true };
 
     // held like a booking does, so nobody can book it in between

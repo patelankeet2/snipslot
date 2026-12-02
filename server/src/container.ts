@@ -5,7 +5,6 @@ import { UserRepository } from './repositories/UserRepository';
 import { ServiceRepository } from './repositories/ServiceRepository';
 import { BarberRepository } from './repositories/BarberRepository';
 import { ShopRepository } from './repositories/ShopRepository';
-import { SettingsRepository } from './repositories/SettingsRepository';
 import { BookingRepository } from './repositories/BookingRepository';
 import { GoogleTokenVerifier } from './services/GoogleTokenVerifier';
 import { AuthService } from './services/AuthService';
@@ -30,39 +29,27 @@ import { ReminderJob } from './jobs/reminderJob';
 const userRepository = new UserRepository();
 const serviceRepository = new ServiceRepository();
 const barberRepository = new BarberRepository();
-const settingsRepository = new SettingsRepository();
-const shopRepository = new ShopRepository();
+export const shopRepository = new ShopRepository();
 const bookingRepository = new BookingRepository();
 
 export const authService = new AuthService(
   userRepository,
   new GoogleTokenVerifier(env.GOOGLE_CLIENT_ID),
   env.ownerEmails,
+  shopRepository,
 );
 export const mediaService = new MediaService();
 export const catalogService = new CatalogService(
   serviceRepository,
   bookingRepository,
   mediaService,
-  shopRepository,
 );
-export const barberService = new BarberService(
-  barberRepository,
-  bookingRepository,
-  mediaService,
-  shopRepository,
-);
-export const settingsService = new SettingsService(settingsRepository);
-export const statsService = new StatsService(bookingRepository, settingsRepository);
-export const depositService = new DepositService(
-  bookingRepository,
-  settingsRepository,
-  payments,
-  env.appUrl,
-);
+export const barberService = new BarberService(barberRepository, bookingRepository, mediaService);
+export const settingsService = new SettingsService(shopRepository);
+export const statsService = new StatsService(bookingRepository);
+export const depositService = new DepositService(bookingRepository, payments, env.appUrl);
 export const bookingService = new BookingService(
   bookingRepository,
-  settingsRepository,
   serviceRepository,
   barberRepository,
   depositService,
@@ -70,7 +57,7 @@ export const bookingService = new BookingService(
 
 // push notifications and the reminder job
 const pushSubscriptionRepository = new PushSubscriptionRepository();
-export const pushService = new PushService(pushSubscriptionRepository, userRepository);
+export const pushService = new PushService(pushSubscriptionRepository, shopRepository);
 export const notificationFactory = new NotificationFactory();
 const emailFactory = new EmailFactory(env.appUrl);
 export const emailService = new EmailService(
@@ -82,10 +69,10 @@ export const emailService = new EmailService(
 );
 export const waitlistService = new WaitlistService(
   new WaitlistRepository(),
-  settingsRepository,
+  shopRepository,
   bookingService,
   pushService,
   emailService,
   emailFactory,
 );
-export const reminderJob = new ReminderJob(bookingRepository, settingsRepository, depositService);
+export const reminderJob = new ReminderJob(bookingRepository, shopRepository, depositService);

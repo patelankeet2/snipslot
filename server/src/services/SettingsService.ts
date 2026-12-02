@@ -1,23 +1,30 @@
-import type { SettingsRepository } from '../repositories/SettingsRepository';
+import type { ShopDoc } from '../models/Shop';
+import type { ShopRepository } from '../repositories/ShopRepository';
 import type { HoursInput } from '../validators/settings.schemas';
+import { AppError } from '../utils/AppError';
 
+// The settings of one shop: opening hours, slot length and deposit
 export class SettingsService {
-  constructor(private readonly settings: SettingsRepository) {}
+  constructor(private readonly shops: ShopRepository) {}
 
-  get() {
-    return this.settings.get();
+  // the shape the app has always received
+  view(shop: ShopDoc) {
+    return { ...shop.toJSON(), shopName: shop.name };
   }
 
-  updateDeposit(depositAmount: number) {
-    return this.settings.update({ depositAmount });
+  updateDeposit(shop: ShopDoc, depositAmount: number) {
+    return this.save(shop, { depositAmount });
   }
 
-  updateHours({ openingHours, slotStepMin }: HoursInput) {
+  updateHours(shop: ShopDoc, { openingHours, slotStepMin }: HoursInput) {
     // keep the days in Sunday to Saturday order however the client sent them
     const sorted = [...openingHours].sort((a, b) => a.day - b.day);
-    return this.settings.update({
-      openingHours: sorted,
-      ...(slotStepMin ? { slotStepMin } : {}),
-    });
+    return this.save(shop, { openingHours: sorted, ...(slotStepMin ? { slotStepMin } : {}) });
+  }
+
+  private async save(shop: ShopDoc, changes: Parameters<ShopRepository['updateSettings']>[1]) {
+    const saved = await this.shops.updateSettings(shop._id, changes);
+    if (!saved) throw AppError.notFound('Shop not found');
+    return saved;
   }
 }

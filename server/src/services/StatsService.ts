@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import type { BookingRepository, StatusTotal } from '../repositories/BookingRepository';
-import type { SettingsRepository } from '../repositories/SettingsRepository';
+import type { ShopDoc } from '../models/Shop';
 
 export interface PeriodTotals {
   revenue: number;
@@ -29,24 +29,25 @@ function toTotals(rows: StatusTotal[]): PeriodTotals {
 }
 
 export class StatsService {
-  constructor(
-    private readonly bookings: BookingRepository,
-    private readonly settings: SettingsRepository,
-  ) {}
+  constructor(private readonly bookings: BookingRepository) {}
 
   // Figures for the last `days` days up to and including today, in shop time
-  async overview(days: number, now = new Date()) {
-    const { timezone } = await this.settings.get();
+  async overview(shop: ShopDoc, days: number, now = new Date()) {
+    const { timezone } = shop;
     const local = DateTime.fromJSDate(now).setZone(timezone);
     const from = local.startOf('day').minus({ days: days - 1 });
     const to = local.startOf('day').plus({ days: 1 });
 
     const [current, previous, unmarked, reviews] = await Promise.all([
-      this.bookings.statsBetween(from.toJSDate(), to.toJSDate(), timezone),
+      this.bookings.statsBetween(shop._id, from.toJSDate(), to.toJSDate(), timezone),
       // Stops at the same time of day, so a half finished today is compared with a half day
-      this.bookings.statusTotals(from.minus({ days }).toJSDate(), local.minus({ days }).toJSDate()),
-      this.bookings.countUnmarked(from.toJSDate(), now),
-      this.bookings.latestReviews(from.toJSDate(), to.toJSDate()),
+      this.bookings.statusTotals(
+        shop._id,
+        from.minus({ days }).toJSDate(),
+        local.minus({ days }).toJSDate(),
+      ),
+      this.bookings.countUnmarked(shop._id, from.toJSDate(), now),
+      this.bookings.latestReviews(shop._id, from.toJSDate(), to.toJSDate()),
     ]);
 
     // MongoDB only returns days that have bookings, the chart needs every day

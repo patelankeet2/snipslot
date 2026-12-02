@@ -6,27 +6,27 @@ import { catalogService } from '../container';
 
 export async function listServices(req: Request, res: Response) {
   // only the owner can ask for archived services as well
-  const includeInactive = req.query.all === 'true' && req.user?.role === 'owner';
-  const services = await catalogService.list(includeInactive);
+  const includeInactive = req.query.all === 'true' && req.isShopOwner === true;
+  const services = await catalogService.list(req.shop!, includeInactive);
   res.json({ services });
 }
 
 export async function getService(req: Request, res: Response) {
-  const service = await catalogService.get(String(req.params.id));
+  const service = await catalogService.get(req.shop!, String(req.params.id));
   res.json({ service });
 }
 
 export async function createService(req: Request, res: Response) {
-  const service = await catalogService.create(req.body);
+  const service = await catalogService.create(req.shop!, req.body);
   res.status(201).json({ service });
 }
 
 export async function updateService(req: Request, res: Response) {
-  const service = await catalogService.update(String(req.params.id), req.body);
+  const service = await catalogService.update(req.shop!, String(req.params.id), req.body);
   res.json({ service });
 }
 
 export async function deleteService(req: Request, res: Response) {
-  const result = await catalogService.remove(String(req.params.id));
+  const result = await catalogService.remove(req.shop!, String(req.params.id));
   res.json(result);
 }

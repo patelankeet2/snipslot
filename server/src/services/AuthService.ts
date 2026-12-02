@@ -1,6 +1,8 @@
 import type { UserRepository } from '../repositories/UserRepository';
+import type { ShopRepository } from '../repositories/ShopRepository';
 import type { TokenVerifier } from './GoogleTokenVerifier';
 import type { Role, UserDoc } from '../models/User';
+import type { Types } from 'mongoose';
 import { signSessionToken } from '../utils/jwt';
 import { AppError } from '../utils/AppError';
 
@@ -9,26 +11,29 @@ export class AuthService {
     private readonly users: UserRepository,
     private readonly verifier: TokenVerifier,
     private readonly ownerEmails: string[],
+    private readonly shops: ShopRepository,
   ) {}
 
-  // The owner list in .env decides the role, so the shop owner never has to
-  // be promoted by hand and nobody can make themselves an owner from the UI.
-  roleFor(email: string): Role {
-    return this.ownerEmails.includes(email.toLowerCase()) ? 'owner' : 'customer';
+  // People on the owner list in .env run the first shop, as before there were several.
+  // Anyone who runs at least one shop is an owner; the shop checks decide which one.
+  private async roleFor(userId: Types.ObjectId, email: string): Promise<Role> {
+    const firstShop = await this.shops.firstShopId();
+    if (firstShop && this.ownerEmails.includes(email.toLowerCase())) {
+      await this.shops.addOwner(firstShop, userId);
+    }
+    return (await this.shops.countShopsOwnedBy(userId)) > 0 ? 'owner' : 'customer';
   }
 
   async loginWithGoogle(idToken: string): Promise<{ user: UserDoc; token: string }> {
     const profile = await this.verifier.verify(idToken);
-    const role = this.roleFor(profile.email);
-
     let user = await this.users.findByGoogleId(profile.googleId);
     if (user) {
-      user.set({ name: profile.name, picture: profile.picture, email: profile.email, role });
-      user.lastLoginAt = new Date();
-      await user.save();
+      user.set({ name: profile.name, picture: profile.picture, email: profile.email });
     } else {
-      user = await this.users.create({ ...profile, role, lastLoginAt: new Date() });
+      user = await this.users.create({ ...profile, role: 'customer' });
     }
+    user.set({ role: await this.roleFor(user._id, profile.email), lastLoginAt: new Date() });
+    await user.save();
 
     const token = signSessionToken({ sub: user.id, role: user.role });
     return { user, token };

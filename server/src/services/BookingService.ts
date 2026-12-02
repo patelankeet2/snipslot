@@ -1,12 +1,11 @@
 import { DateTime } from 'luxon';
 import { Types, type ClientSession } from 'mongoose';
 import type { BookingRepository } from '../repositories/BookingRepository';
-import type { SettingsRepository } from '../repositories/SettingsRepository';
 import type { ServiceRepository } from '../repositories/ServiceRepository';
 import type { BarberRepository } from '../repositories/BarberRepository';
 import type { DepositService } from './DepositService';
 import type { BookingDoc } from '../models/Booking';
-import type { Role } from '../models/User';
+import type { ShopDoc } from '../models/Shop';
 import type {
   BookingCreateInput,
   BookingRescheduleInput,
@@ -16,21 +15,26 @@ import { database } from '../config/db';
 import { AppError } from '../utils/AppError';
 import { dayRange, todayIn } from '../utils/time';
 import { computeSlots } from '../utils/slots';
+import { inShop } from '../utils/inShop';
 import { bookingEvents } from '../events/bookingEvents';
 import { toEventData } from '../events/toEventData';
 
-interface Actor {
+// who is asking, and whether they run the shop the booking is in
+export interface Actor {
   id: string;
-  role: Role;
+  owner: boolean;
 }
+
+const roleOf = (actor: Actor) => (actor.owner ? 'owner' : 'customer');
 
 const isDuplicateKey = (err: unknown) =>
   typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000;
 
+// Every method gets the shop the request is about, so a booking, barber or service of
+// another shop is simply "not found", whatever id is sent.
 export class BookingService {
   constructor(
     private readonly bookings: BookingRepository,
-    private readonly settings: SettingsRepository,
     private readonly services: ServiceRepository,
     private readonly barbers: BarberRepository,
     private readonly deposits: DepositService,
@@ -38,32 +42,33 @@ export class BookingService {
 
   // ---------- slots ----------
 
-  async getFreeSlots(serviceId: string, barberId: string, date: string, excludeBookingId?: string) {
-    const [settings, service, barber] = await Promise.all([
-      this.settings.get(),
+  async getFreeSlots(
+    shop: ShopDoc,
+    serviceId: string,
+    barberId: string,
+    date: string,
+    excludeBookingId?: string,
+  ) {
+    const [service, barber] = await Promise.all([
       this.services.findById(serviceId),
       this.barbers.findById(barberId),
     ]);
-    if (!service?.active) throw AppError.notFound('Service not found');
-    if (!barber?.active) throw AppError.notFound('Barber not found');
-    // only when both are known, so bookings keep working while the data is being moved
-    if (service.shopId && barber.shopId && !service.shopId.equals(barber.shopId)) {
-      throw AppError.notFound('This barber does not offer that service');
-    }
+    if (!service?.active || !inShop(service, shop)) throw AppError.notFound('Service not found');
+    if (!barber?.active || !inShop(barber, shop)) throw AppError.notFound('Barber not found');
 
     // times held for a payment that never came are free again
     await this.deposits.releaseDueQuickly(barberId);
 
-    const { start, end } = dayRange(date, settings.timezone);
+    const { start, end } = dayRange(date, shop.timezone);
     const booked = await this.bookings.findBookedBetween(barberId, start, end);
     const busy = booked.filter((b) => b.id !== excludeBookingId);
 
     const slotsAround = (taken: typeof busy) =>
       computeSlots({
         date,
-        timezone: settings.timezone,
-        openingHours: settings.openingHours,
-        slotStepMin: settings.slotStepMin,
+        timezone: shop.timezone,
+        openingHours: shop.openingHours,
+        slotStepMin: shop.slotStepMin,
         workingDays: barber.workingDays,
         durationMin: service.durationMin,
         busy: taken,
@@ -72,25 +77,24 @@ export class BookingService {
     // "fully booked" is not the same as "closed": would there be times on an empty day?
     const open = slots.length > 0 || slotsAround([]).length > 0;
 
-    return { date, timezone: settings.timezone, slots, open, service, barber };
+    return { date, timezone: shop.timezone, slots, open, service, barber };
   }
 
   // The requested start must be one of the free slots we would have offered.
   // This one check covers opening hours, working days, step size, the past and clashes.
   private async claimSlot(
+    shop: ShopDoc,
     serviceId: string,
     barberId: string,
     startIso: string,
     excludeId?: string,
   ) {
-    const { timezone } = await this.settings.get();
-    const start = DateTime.fromISO(startIso).setZone(timezone);
-    const date = start.toISODate()!;
-
+    const start = DateTime.fromISO(startIso).setZone(shop.timezone);
     const { slots, service, barber } = await this.getFreeSlots(
+      shop,
       serviceId,
       barberId,
-      date,
+      start.toISODate()!,
       excludeId,
     );
     const match = slots.find((s) => +new Date(s.start) === start.toMillis());
@@ -128,14 +132,15 @@ export class BookingService {
 
   // ---------- customer actions ----------
 
-  async create(customerId: string, input: BookingCreateInput) {
+  async create(shop: ShopDoc, customerId: string, input: BookingCreateInput) {
     const { service, barber, start, end } = await this.claimSlot(
+      shop,
       input.serviceId,
       input.barberId,
       input.start,
     );
 
-    const payment = await this.deposits.newPayment(service.price, start);
+    const payment = await this.deposits.newPayment(shop, service.price, start);
     if (payment) await this.deposits.assertMayHold(customerId);
 
     const booking = await this.writeWithBarberHeld(barber.id, start, end, async (session) => {
@@ -147,7 +152,7 @@ export class BookingService {
           customer: new Types.ObjectId(customerId),
           barber: barber._id,
           service: service._id,
-          shopId: barber.shopId,
+          shopId: shop._id,
           start,
           end,
           priceAtBooking: service.price,
@@ -167,30 +172,30 @@ export class BookingService {
     return { booking: detailed };
   }
 
-  listForCustomer(customerId: string, scope: 'upcoming' | 'past') {
-    return this.bookings.findForCustomer(customerId, scope);
+  listForCustomer(shop: ShopDoc, customerId: string, scope: 'upcoming' | 'past') {
+    return this.bookings.findForCustomer(shop._id, customerId, scope);
   }
 
-  async getForActor(id: string, actor: Actor) {
-    const booking = await this.findOwned(id, actor);
-    return this.withDetails(booking);
+  async getForActor(shop: ShopDoc, id: string, actor: Actor) {
+    return this.withDetails(await this.findOwned(shop, id, actor));
   }
 
-  async getCalendarEvent(id: string, actor: Actor) {
-    const booking = await this.getForActor(id, actor);
+  async getCalendarEvent(shop: ShopDoc, id: string, actor: Actor) {
+    const booking = await this.getForActor(shop, id, actor);
     if (booking.status !== 'booked' || booking.payment?.status === 'pending') {
       throw AppError.conflict('This booking is not active');
     }
-    return toEventData(booking, actor.role);
+    return toEventData(booking, roleOf(actor));
   }
 
-  async reschedule(id: string, actor: Actor, input: BookingRescheduleInput) {
-    const booking = await this.findOwned(id, actor);
+  async reschedule(shop: ShopDoc, id: string, actor: Actor, input: BookingRescheduleInput) {
+    const booking = await this.findOwned(shop, id, actor);
     this.assertChangeable(booking);
     this.assertPaid(booking);
 
     const barberId = input.barberId ?? booking.barber.toString();
     const { barber, start, end } = await this.claimSlot(
+      shop,
       booking.service.toString(),
       barberId,
       input.start,
@@ -199,7 +204,7 @@ export class BookingService {
 
     const previousStart = booking.start;
     const previousBarberId = booking.barber.toString();
-    const late = this.deposits.isLateMove(booking, actor.role === 'owner');
+    const late = this.deposits.isLateMove(booking, actor.owner);
     // a new time means a new reminder
     const moved = await this.writeWithBarberHeld(
       barber.id,
@@ -224,15 +229,15 @@ export class BookingService {
     );
     const detailed = await this.withDetails(moved);
     bookingEvents.emit('booking.rescheduled', {
-      ...toEventData(detailed, actor.role),
+      ...toEventData(detailed, roleOf(actor)),
       previousStart,
       previousBarberId,
     });
     return detailed;
   }
 
-  async addReview(id: string, actor: Actor, input: ReviewInput) {
-    const booking = await this.findOwned(id, actor);
+  async addReview(shop: ShopDoc, id: string, actor: Actor, input: ReviewInput) {
+    const booking = await this.findOwned(shop, id, actor);
     if (booking.status !== 'completed') {
       throw AppError.conflict('You can review a visit once it is completed');
     }
@@ -242,24 +247,24 @@ export class BookingService {
   }
 
   // The customer is back from the payment page
-  async refreshPayment(id: string, actor: Actor) {
-    await this.deposits.refresh(await this.findOwned(id, actor));
-    return this.getForActor(id, actor);
+  async refreshPayment(shop: ShopDoc, id: string, actor: Actor) {
+    await this.deposits.refresh(await this.findOwned(shop, id, actor));
+    return this.getForActor(shop, id, actor);
   }
 
   // Cancelling keeps the record (status "cancelled") so the history stays complete
-  async cancel(id: string, actor: Actor) {
-    let booking = await this.findOwned(id, actor);
+  async cancel(shop: ShopDoc, id: string, actor: Actor) {
+    let booking = await this.findOwned(shop, id, actor);
     this.assertChangeable(booking);
 
     // Not paid yet: just give the time back, unless the payment came in this very moment
     if (booking.payment?.status === 'pending') {
       const result = await this.deposits.release(booking);
-      booking = await this.findOwned(id, actor);
+      booking = await this.findOwned(shop, id, actor);
       if (result === 'released') return this.withDetails(booking);
     }
 
-    const outcome = this.deposits.outcomeOfCancel(booking, actor.role === 'owner');
+    const outcome = this.deposits.outcomeOfCancel(booking, actor.owner);
     const cancelled = this.assertStillBooked(
       await this.bookings.updateIfBooked(
         id,
@@ -272,33 +277,30 @@ export class BookingService {
       ),
     );
     const detailed = await this.withDetails(cancelled);
-    bookingEvents.emit('booking.cancelled', toEventData(detailed, actor.role));
+    bookingEvents.emit('booking.cancelled', toEventData(detailed, roleOf(actor)));
     if (outcome === 'refund_pending') return (await this.deposits.refund(detailed)) ?? detailed;
     return detailed;
   }
 
   // ---------- owner actions ----------
 
-  async getSchedule(date?: string) {
-    const { timezone } = await this.settings.get();
-    const day = date ?? todayIn(timezone);
-    const { start, end } = dayRange(day, timezone);
-
-    const bookings = await this.bookings.findForDay(start, end);
-    return { date: day, timezone, bookings };
+  async getSchedule(shop: ShopDoc, date?: string) {
+    const day = date ?? todayIn(shop.timezone);
+    const { start, end } = dayRange(day, shop.timezone);
+    const bookings = await this.bookings.findForDay(shop._id, start, end);
+    return { date: day, timezone: shop.timezone, bookings };
   }
 
-  async updateStatus(id: string, status: 'completed' | 'no_show') {
+  async updateStatus(shop: ShopDoc, id: string, status: 'completed' | 'no_show') {
     const booking = await this.bookings.findById(id);
-    if (!booking) throw AppError.notFound('Booking not found');
+    if (!booking || !inShop(booking, shop)) throw AppError.notFound('Booking not found');
 
     if (booking.status !== 'booked') {
       throw AppError.conflict(`This booking is already ${booking.status.replace('_', ' ')}`);
     }
 
     // you cannot mark tomorrow's customer as a no show today
-    const { timezone } = await this.settings.get();
-    const { end: endOfToday } = dayRange(todayIn(timezone), timezone);
+    const { end: endOfToday } = dayRange(todayIn(shop.timezone), shop.timezone);
     if (booking.start >= endOfToday) {
       throw AppError.badRequest('You can only update bookings from today or earlier');
     }
@@ -312,11 +314,12 @@ export class BookingService {
 
   // ---------- helpers ----------
 
-  // Customers can only touch their own bookings, the owner can see all of them
-  private async findOwned(id: string, actor: Actor) {
+  // A booking of another shop does not exist here. Within the shop, customers only see
+  // their own bookings and the shop's owners see all of them.
+  private async findOwned(shop: ShopDoc, id: string, actor: Actor) {
     const booking = await this.bookings.findById(id);
-    if (!booking) throw AppError.notFound('Booking not found');
-    if (actor.role !== 'owner' && booking.customer.toString() !== actor.id) {
+    if (!booking || !inShop(booking, shop)) throw AppError.notFound('Booking not found');
+    if (!actor.owner && booking.customer.toString() !== actor.id) {
       throw AppError.forbidden('This booking belongs to someone else');
     }
     return booking;

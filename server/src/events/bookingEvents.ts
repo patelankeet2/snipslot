@@ -6,6 +6,7 @@ import type { IPayment } from '../models/Booking';
 // subscribes here, so adding a new reaction never touches the booking code.
 
 export interface BookingEventData {
+  shopId: string;
   bookingId: string;
   customerId: string;
   customerName: string;

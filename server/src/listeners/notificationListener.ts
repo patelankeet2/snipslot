@@ -16,7 +16,7 @@ export function registerNotificationListener(
       event,
       safely(event, async (data) => {
         if (data.actorRole === 'owner') return; // the owner knows, they did it
-        await push.sendToOwners(factory.create(event, data));
+        await push.sendToOwners(data.shopId, factory.create(event, data));
       }),
     );
   }

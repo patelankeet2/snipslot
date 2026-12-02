@@ -1,6 +1,6 @@
 import cron from 'node-cron';
 import type { BookingRepository } from '../repositories/BookingRepository';
-import type { SettingsRepository } from '../repositories/SettingsRepository';
+import type { ShopRepository } from '../repositories/ShopRepository';
 import type { DepositService } from '../services/DepositService';
 import { bookingEvents } from '../events/bookingEvents';
 import { toEventData } from '../events/toEventData';
@@ -15,21 +15,22 @@ export class ReminderJob {
 
   constructor(
     private readonly bookings: BookingRepository,
-    private readonly settings: SettingsRepository,
+    private readonly shops: ShopRepository,
     private readonly deposits?: DepositService,
   ) {}
 
   async run(now = new Date()) {
-    const { reminderLeadMin } = await this.settings.get();
-    const until = new Date(now.getTime() + reminderLeadMin * 60 * 1000);
-
     let reminded = 0;
-    // claim them one at a time until there are none left in the window
-    let booking = await this.bookings.claimDueReminder(now, until);
-    while (booking) {
-      bookingEvents.emit('booking.reminder', toEventData(booking, 'system'));
-      reminded++;
-      booking = await this.bookings.claimDueReminder(now, until);
+    // each shop chooses how long before the appointment its reminder goes out
+    for (const shop of await this.shops.findActive()) {
+      const until = new Date(now.getTime() + shop.reminderLeadMin * 60 * 1000);
+      // claim them one at a time until there are none left in the window
+      let booking = await this.bookings.claimDueReminder(shop._id, now, until);
+      while (booking) {
+        bookingEvents.emit('booking.reminder', toEventData(booking, 'system'));
+        reminded++;
+        booking = await this.bookings.claimDueReminder(shop._id, now, until);
+      }
     }
 
     this.lastRunAt = new Date();

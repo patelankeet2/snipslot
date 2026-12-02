@@ -1,7 +1,7 @@
 import type { WebPushError } from 'web-push';
 import { webpush } from '../config/push';
 import type { PushSubscriptionRepository } from '../repositories/PushSubscriptionRepository';
-import type { UserRepository } from '../repositories/UserRepository';
+import type { ShopRepository } from '../repositories/ShopRepository';
 import type { PushPayload } from '../notifications/NotificationFactory';
 import type { PushSubscriptionInput } from '../validators/push.schemas';
 import { logger } from '../utils/logger';
@@ -15,7 +15,7 @@ export interface SendResult {
 export class PushService {
   constructor(
     private readonly subscriptions: PushSubscriptionRepository,
-    private readonly users: UserRepository,
+    private readonly shops: ShopRepository,
   ) {}
 
   // One user can have several devices, each with its own endpoint.
@@ -32,12 +32,9 @@ export class PushService {
     return this.sendToUsers([userId], payload);
   }
 
-  async sendToOwners(payload: PushPayload) {
-    const owners = await this.users.findOwners();
-    return this.sendToUsers(
-      owners.map((o) => o.id),
-      payload,
-    );
+  // only the owners of the shop the booking is in, never those of other shops
+  async sendToOwners(shopId: string, payload: PushPayload) {
+    return this.sendToUsers(await this.shops.ownerIds(shopId), payload);
   }
 
   private async sendToUsers(userIds: string[], payload: PushPayload): Promise<SendResult> {
