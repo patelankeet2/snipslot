@@ -6,6 +6,10 @@ import { BookingModel } from '../models/Booking';
 import { UserModel } from '../models/User';
 import { PushSubscriptionModel } from '../models/PushSubscription';
 import { SettingsRepository } from '../repositories/SettingsRepository';
+import { migrateToShops } from '../migrations/shops';
+import { ShopModel } from '../models/Shop';
+import { MembershipModel } from '../models/Membership';
+import { WaitlistModel } from '../models/WaitlistEntry';
 
 // Starter data so the app is usable straight away.
 // Safe to run more than once: it only adds things when the collection is empty.
@@ -54,6 +58,10 @@ async function seed() {
     logger.info('Added starter barbers');
   }
 
+  // the starter data and any owners belong to the first shop
+  const { moved } = await migrateToShops();
+  logger.info('First shop ready', moved);
+
   // make sure the indexes (including the double booking guard) exist in Atlas
   await Promise.all([
     ServiceModel.syncIndexes(),
@@ -61,6 +69,9 @@ async function seed() {
     BookingModel.syncIndexes(),
     UserModel.syncIndexes(),
     PushSubscriptionModel.syncIndexes(),
+    ShopModel.syncIndexes(),
+    MembershipModel.syncIndexes(),
+    WaitlistModel.syncIndexes(),
   ]);
   logger.info('Indexes synced');
 
