@@ -13,7 +13,10 @@ import { ShopModel } from '../../src/models/Shop';
 import { checkBackup, readBackup, writeBackup } from '../../src/migrations/backup';
 import { countShops, findProblems, migrateToShops, undoShops } from '../../src/migrations/shops';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
-import { createUser, FUTURE_TUESDAY, seedShop } from '../helpers/factory';
+import { FUTURE_TUESDAY } from '../helpers/factory';
+import { UserModel } from '../../src/models/User';
+import { SettingsRepository } from '../../src/repositories/SettingsRepository';
+import { signSessionToken } from '../../src/utils/jwt';
 
 const app = createApp();
 
@@ -21,11 +24,32 @@ beforeAll(startTestDb);
 afterAll(stopTestDb);
 beforeEach(clearTestDb);
 
-// data as it was before shops existed
+let people = 0;
+const person = async (role: 'owner' | 'customer') => {
+  people++;
+  const user = await UserModel.create({
+    googleId: `old-${people}`,
+    email: `old${people}@test.nz`,
+    name: `Person ${people}`,
+    role,
+  });
+  return { user, auth: { Authorization: `Bearer ${signSessionToken({ sub: user.id, role })}` } };
+};
+
+// data as it was before shops existed: one settings document and nothing with a shopId
 async function oldData() {
-  const shop = await seedShop();
-  const owner = await createUser('owner');
-  const customer = await createUser('customer');
+  await new SettingsRepository().get();
+  const [fade, trim] = await ServiceModel.create([
+    { name: 'Skin Fade', durationMin: 45, price: 45 },
+    { name: 'Beard Trim', durationMin: 20, price: 20 },
+  ]);
+  const [jordan, mia] = await BarberModel.create([
+    { name: 'Jordan', workingDays: [1, 2, 3, 4, 5] },
+    { name: 'Mia', workingDays: [2, 3, 4, 5, 6] },
+  ]);
+  const shop = { fade, trim, jordan, mia };
+  const owner = await person('owner');
+  const customer = await person('customer');
   const booking = await BookingModel.create({
     customer: customer.user._id,
     barber: shop.jordan._id,
@@ -102,18 +126,14 @@ describe('moving the data to shops', () => {
   });
 });
 
-describe('the app before and after the move', () => {
-  it('works the same without shops, and new records get the shop afterwards', async () => {
+describe('the app after the move', () => {
+  it('keeps working on the old addresses, and new records get the shop', async () => {
     const { owner, customer, fade, jordan } = await oldData();
+    const { shopId } = await migrateToShops();
     const slots = await request(app)
       .get(`/api/slots?serviceId=${fade.id}&barberId=${jordan.id}&date=${FUTURE_TUESDAY}`)
       .set(customer.auth);
     const start = (i: number) => slots.body.slots[i].start as string;
-    const before = await book(customer.auth, fade.id, jordan.id, start(8));
-    expect(before.status).toBe(201);
-    expect((await BookingModel.findById(before.body.booking.id))!.shopId).toBeUndefined();
-
-    const { shopId } = await migrateToShops();
     const after = await book(customer.auth, fade.id, jordan.id, start(16));
     expect((await BookingModel.findById(after.body.booking.id))!.shopId).toEqual(shopId);
 

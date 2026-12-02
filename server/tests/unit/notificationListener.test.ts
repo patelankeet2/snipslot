@@ -6,6 +6,7 @@ import type { PushService } from '../../src/services/PushService';
 import type { EmailService } from '../../src/services/EmailService';
 
 const data: BookingEventData = {
+  shopId: 's1',
   bookingId: 'b1',
   customerId: 'c1',
   customerName: 'Aroha',
@@ -42,6 +43,7 @@ describe('notification listener (observer)', () => {
     bookingEvents.emit('booking.created', data);
     await settle();
     expect(push.sendToOwners).toHaveBeenCalledWith(
+      's1',
       expect.objectContaining({ title: 'New booking' }),
     );
   });
@@ -54,9 +56,9 @@ describe('notification listener (observer)', () => {
     });
     bookingEvents.emit('booking.cancelled', data);
     await settle();
-    expect(push.sendToOwners.mock.calls.map(([p]) => p.title)).toEqual([
-      'Booking moved',
-      'Booking cancelled',
+    expect(push.sendToOwners.mock.calls.map(([shop, p]) => `${shop} ${p.title}`)).toEqual([
+      's1 Booking moved',
+      's1 Booking cancelled',
     ]);
   });
 

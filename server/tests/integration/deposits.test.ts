@@ -6,7 +6,7 @@ import { payments } from '../../src/config/payments';
 import { depositService, reminderJob } from '../../src/container';
 import { bookingEvents } from '../../src/events/bookingEvents';
 import { BookingModel } from '../../src/models/Booking';
-import { ShopSettingsModel } from '../../src/models/ShopSettings';
+import { ShopModel } from '../../src/models/Shop';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createUser, seedShop } from '../helpers/factory';
 import { FakePayments } from '../helpers/fakePayments';
@@ -35,7 +35,7 @@ afterEach(() => {
 
 async function setup(depositAmount = 10) {
   const shop = await seedShop();
-  await ShopSettingsModel.updateOne({ key: 'default' }, { depositAmount });
+  await ShopModel.updateOne({ slug: 'snipslot' }, { depositAmount });
   const aroha = await createUser('customer', 'Aroha');
   const emit = vi.spyOn(bookingEvents, 'emit');
   const events = () => emit.mock.calls.map(([name]) => name);
@@ -122,7 +122,7 @@ describe('booking with a deposit', () => {
   it('is not needed when it is off, not set up, or for a free service', async () => {
     const s = await setup(0);
     expect((await s.book()).body.checkoutUrl).toBeUndefined();
-    await ShopSettingsModel.updateOne({ key: 'default' }, { depositAmount: 10 });
+    await ShopModel.updateOne({ slug: 'snipslot' }, { depositAmount: 10 });
     payments.provider = null;
     expect((await s.book(undefined, 12)).body.checkoutUrl).toBeUndefined();
   });
@@ -132,8 +132,9 @@ describe('booking with a deposit', () => {
     expect((await s.book()).body.booking.payment.amount).toBe(45);
     const start = new Date('2030-01-08T00:00:00Z');
     const before = (h: number) => new Date(start.getTime() - h * 3_600_000);
-    expect(await depositService.newPayment(45, start, before(1.9))).toBeUndefined();
-    expect(await depositService.newPayment(45, start, before(2.1))).toBeDefined();
+    const shop = (await ShopModel.findOne({ slug: 'snipslot' }))!;
+    expect(await depositService.newPayment(shop, 45, start, before(1.9))).toBeUndefined();
+    expect(await depositService.newPayment(shop, 45, start, before(2.1))).toBeDefined();
   });
 
   it('gives the time back when the payment page cannot be opened', async () => {

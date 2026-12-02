@@ -3,6 +3,7 @@ import { NotificationFactory } from '../../src/notifications/NotificationFactory
 import type { BookingEventData } from '../../src/events/bookingEvents';
 
 const data: BookingEventData = {
+  shopId: 's1',
   bookingId: 'abc123',
   customerId: 'cust1',
   customerName: 'Aroha',

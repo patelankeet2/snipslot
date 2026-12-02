@@ -6,6 +6,7 @@ import type { BookingEventData } from '../../src/events/bookingEvents';
 
 const APP = 'https://shop.test';
 const data: BookingEventData = {
+  shopId: 's1',
   bookingId: 'abc123',
   customerId: 'cust1',
   customerName: 'Aroha',

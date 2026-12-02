@@ -11,7 +11,7 @@ import { PushSubscriptionModel } from '../../src/models/PushSubscription';
 import { BookingModel } from '../../src/models/Booking';
 import { ReminderJob } from '../../src/jobs/reminderJob';
 import { BookingRepository } from '../../src/repositories/BookingRepository';
-import { SettingsRepository } from '../../src/repositories/SettingsRepository';
+import { ShopRepository } from '../../src/repositories/ShopRepository';
 import { bookingEvents } from '../../src/events/bookingEvents';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createUser, seedShop } from '../helpers/factory';
@@ -119,7 +119,7 @@ describe('reminder job', () => {
       { ...base, start: new Date('2030-01-07T23:00:00Z'), end: new Date('2030-01-07T23:45:00Z') },
     ]);
 
-    const job = new ReminderJob(new BookingRepository(), new SettingsRepository());
+    const job = new ReminderJob(new BookingRepository(), new ShopRepository());
     expect(await job.run(now)).toEqual({ reminded: 1 });
     expect(emit).toHaveBeenCalledWith(
       'booking.reminder',

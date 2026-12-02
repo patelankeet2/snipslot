@@ -135,10 +135,12 @@ describe('removing something while it is being booked', () => {
 
     for (let i = 0; i < 6; i++) {
       await BookingModel.deleteMany({});
-      const back = { $set: { active: true, name: 'Back again', durationMin: 45, price: 45 } };
+      const back = {
+        $set: { active: true, name: 'Back again', durationMin: 45, price: 45, shopId: fade.shopId },
+      };
       await BarberModel.updateOne(
         { _id: jordan._id },
-        { $set: { active: true, name: 'Jordan' } },
+        { $set: { active: true, name: 'Jordan', shopId: jordan.shopId } },
         { upsert: true },
       );
       await ServiceModel.updateOne({ _id: fade._id }, back, { upsert: true });

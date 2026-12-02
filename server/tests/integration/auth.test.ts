@@ -6,9 +6,12 @@ import { AuthService } from '../../src/services/AuthService';
 import { UserRepository } from '../../src/repositories/UserRepository';
 import type { GoogleProfile, TokenVerifier } from '../../src/services/GoogleTokenVerifier';
 import { AppError } from '../../src/utils/AppError';
+import { ShopRepository } from '../../src/repositories/ShopRepository';
+import { ShopModel } from '../../src/models/Shop';
+import { MembershipModel } from '../../src/models/Membership';
 import { verifySessionToken } from '../../src/utils/jwt';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
-import { createUser } from '../helpers/factory';
+import { createShop, createUser } from '../helpers/factory';
 
 const app = createApp();
 
@@ -31,7 +34,13 @@ describe('AuthService.loginWithGoogle', () => {
     'owner-token': { googleId: 'g-owner', email: 'owner@test.nz', name: 'Shop Owner' },
     'customer-token': { googleId: 'g-cust', email: 'aroha@test.nz', name: 'Aroha' },
   });
-  const auth = new AuthService(new UserRepository(), verifier, ['owner@test.nz']);
+  const auth = new AuthService(
+    new UserRepository(),
+    verifier,
+    ['owner@test.nz'],
+    new ShopRepository(),
+  );
+  beforeEach(() => createShop());
 
   it('creates a customer on first sign in and returns a valid session token', async () => {
     const { user, token } = await auth.loginWithGoogle('customer-token');
@@ -54,11 +63,16 @@ describe('AuthService.loginWithGoogle', () => {
     );
   });
 
-  it('removes the owner role if the email is taken off the list', async () => {
-    await auth.loginWithGoogle('owner-token');
-    const demoted = new AuthService(new UserRepository(), verifier, []);
-    const { user } = await demoted.loginWithGoogle('owner-token');
-    expect(user.role).toBe('customer');
+  it('makes people on the owner list owners of the first shop, and keeps that', async () => {
+    const { user } = await auth.loginWithGoogle('owner-token');
+    const shop = await ShopModel.findOne({ slug: 'snipslot' });
+    expect(await MembershipModel.countDocuments({ user: user._id, shopId: shop!._id })).toBe(1);
+
+    // running a shop is what makes an owner now, not the list
+    const listless = new AuthService(new UserRepository(), verifier, [], new ShopRepository());
+    expect((await listless.loginWithGoogle('owner-token')).user.role).toBe('owner');
+    await MembershipModel.deleteMany({});
+    expect((await listless.loginWithGoogle('owner-token')).user.role).toBe('customer');
   });
 
   it('rejects a token Google did not issue', async () => {

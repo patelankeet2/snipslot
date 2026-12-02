@@ -3,13 +3,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app';
 import { BookingModel, type BookingStatus } from '../../src/models/Booking';
 import { BookingRepository } from '../../src/repositories/BookingRepository';
-import { SettingsRepository } from '../../src/repositories/SettingsRepository';
+import { ShopModel } from '../../src/models/Shop';
 import { StatsService } from '../../src/services/StatsService';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createUser, seedShop } from '../helpers/factory';
 
 const app = createApp();
-const stats = new StatsService(new BookingRepository(), new SettingsRepository());
+const stats = new StatsService(new BookingRepository());
+const overview = async (days: number, now: Date) =>
+  stats.overview((await ShopModel.findOne({ slug: 'snipslot' }))!, days, now);
 
 // Tue 8 Jan 2030, 3:00 pm in Auckland (UTC+13)
 const NOW = new Date('2030-01-08T02:00:00Z');
@@ -49,7 +51,7 @@ describe('dashboard figures', () => {
     await add('2030-01-06T23:00:00Z', 'cancelled', 45);
     await add('2030-01-08T04:00:00Z', 'booked', 45); // later today
 
-    const { current, unmarked } = await stats.overview(7, NOW);
+    const { current, unmarked } = await overview(7, NOW);
     expect(current).toEqual({
       revenue: 100,
       completed: 3,
@@ -64,7 +66,7 @@ describe('dashboard figures', () => {
     const { add } = await setup();
     // 10:30 pm UTC on the 6th is already 11:30 am on the 7th in Auckland
     await add('2030-01-06T22:30:00Z', 'completed', 45);
-    const { daily, from, to } = await stats.overview(7, NOW);
+    const { daily, from, to } = await overview(7, NOW);
 
     expect([from, to]).toEqual(['2030-01-02', '2030-01-08']);
     expect(daily).toHaveLength(7);
@@ -76,7 +78,7 @@ describe('dashboard figures', () => {
   it('has every day exactly once when the clocks change', async () => {
     await setup();
     // daylight saving ends in Auckland on 7 April 2030
-    const { daily } = await stats.overview(28, new Date('2030-04-20T00:00:00Z'));
+    const { daily } = await overview(28, new Date('2030-04-20T00:00:00Z'));
     expect(new Set(daily.map((d) => d.date)).size).toBe(28);
     expect(daily.at(-1)!.date).toBe('2030-04-20');
   });
@@ -85,7 +87,7 @@ describe('dashboard figures', () => {
     const { add } = await setup();
     await add('2029-12-31T21:00:00Z', 'completed', 40); // a week ago, 10 am: counts
     await add('2030-01-01T03:00:00Z', 'completed', 99); // a week ago, 4 pm: later than now
-    const { previous, current } = await stats.overview(7, NOW);
+    const { previous, current } = await overview(7, NOW);
     expect(previous.revenue).toBe(40);
     expect(current).toMatchObject({ revenue: 0, noShowRate: null });
   });
@@ -95,7 +97,7 @@ describe('dashboard figures', () => {
     await add('2030-01-07T21:00:00Z', 'completed', 45); // Tue 10 am
     await add('2030-01-07T21:30:00Z', 'booked', 45, { barber: mia }); // Tue 10:30 am
     await add('2030-01-07T22:00:00Z', 'cancelled', 45); // Tue 11 am
-    const { hours } = await stats.overview(7, NOW);
+    const { hours } = await overview(7, NOW);
     expect(hours).toEqual([{ weekday: 2, hour: 10, count: 2 }]);
   });
 
@@ -105,7 +107,7 @@ describe('dashboard figures', () => {
     await add('2030-01-07T21:00:00Z', 'completed', 20, { service: trim, barber: mia });
     await add('2030-01-07T22:00:00Z', 'no_show', 20, { service: trim, barber: mia });
 
-    const { services, barbers } = await stats.overview(7, NOW);
+    const { services, barbers } = await overview(7, NOW);
     expect(services.map(({ name, count, revenue }) => [name, count, revenue])).toEqual([
       ['Beard Trim', 2, 20],
       ['Skin Fade', 1, 45],
@@ -120,7 +122,7 @@ describe('dashboard figures', () => {
     const { add } = await setup();
     await add('2030-01-07T20:00:00Z', 'booked', 45); // ended this morning
     await add('2030-01-08T04:00:00Z', 'booked', 45); // later today
-    expect((await stats.overview(7, NOW)).unmarked).toBe(1);
+    expect((await overview(7, NOW)).unmarked).toBe(1);
   });
 });
 
