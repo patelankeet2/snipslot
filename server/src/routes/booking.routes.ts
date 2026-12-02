@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth, requireRole } from '../middleware/auth';
+import { requireShopOwner, requireShopCustomer } from '../middleware/shop';
 import { validate } from '../middleware/validate';
 import { idParamSchema } from '../validators/common.schemas';
 import {
@@ -25,19 +25,12 @@ import {
 
 const router = Router();
 
-router.use(requireAuth);
-
 // fixed paths first, otherwise "/:id" would swallow "mine" and "schedule"
 router.get('/mine', validate({ query: myBookingsQuerySchema }), myBookings);
-router.get(
-  '/schedule',
-  requireRole('owner'),
-  validate({ query: scheduleQuerySchema }),
-  getSchedule,
-);
+router.get('/schedule', requireShopOwner, validate({ query: scheduleQuerySchema }), getSchedule);
 
 // customers book for themselves
-router.post('/', requireRole('customer'), validate({ body: bookingCreateSchema }), createBooking);
+router.post('/', requireShopCustomer, validate({ body: bookingCreateSchema }), createBooking);
 
 // the service layer checks the booking belongs to the customer (or the user is the owner)
 router.get('/:id', validate({ params: idParamSchema }), getBooking);
@@ -52,14 +45,14 @@ router.delete('/:id', validate({ params: idParamSchema }), cancelBooking);
 router.post('/:id/payment/refresh', validate({ params: idParamSchema }), refreshPayment);
 router.post(
   '/:id/review',
-  requireRole('customer'),
+  requireShopCustomer,
   validate({ params: idParamSchema, body: reviewSchema }),
   reviewBooking,
 );
 
 router.patch(
   '/:id/status',
-  requireRole('owner'),
+  requireShopOwner,
   validate({ params: idParamSchema, body: statusUpdateSchema }),
   updateBookingStatus,
 );

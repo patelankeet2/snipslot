@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth, requireRole } from '../middleware/auth';
+import { requireShopOwner } from '../middleware/shop';
 import { validate } from '../middleware/validate';
 import { idParamSchema } from '../validators/common.schemas';
 import { serviceListQuerySchema } from '../validators/service.schemas';
@@ -14,17 +14,16 @@ import {
 
 const router = Router();
 
-router.use(requireAuth);
 router.get('/', validate({ query: serviceListQuerySchema }), listBarbers);
 router.get('/:id', validate({ params: idParamSchema }), getBarber);
 
-router.post('/', requireRole('owner'), validate({ body: barberCreateSchema }), createBarber);
+router.post('/', requireShopOwner, validate({ body: barberCreateSchema }), createBarber);
 router.put(
   '/:id',
-  requireRole('owner'),
+  requireShopOwner,
   validate({ params: idParamSchema, body: barberUpdateSchema }),
   updateBarber,
 );
-router.delete('/:id', requireRole('owner'), validate({ params: idParamSchema }), deleteBarber);
+router.delete('/:id', requireShopOwner, validate({ params: idParamSchema }), deleteBarber);
 
 export default router;

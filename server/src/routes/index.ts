@@ -12,6 +12,20 @@ import waitlistRoutes from './waitlist.routes';
 import statsRoutes from './stats.routes';
 import uploadRoutes from './upload.routes';
 import { apiLimiter } from '../middleware/rateLimit';
+import { requireAuth } from '../middleware/auth';
+import { loadShop } from '../middleware/shop';
+
+// Everything that belongs to one shop
+const PER_SHOP = {
+  '/services': serviceRoutes,
+  '/barbers': barberRoutes,
+  '/settings': settingsRoutes,
+  '/slots': slotRoutes,
+  '/bookings': bookingRoutes,
+  '/uploads': uploadRoutes,
+  '/stats': statsRoutes,
+  '/waitlist': waitlistRoutes,
+};
 
 // All API routes are mounted here under /api
 const router = Router();
@@ -21,15 +35,18 @@ router.use('/health', healthRoutes);
 router.use('/jobs', jobRoutes);
 
 router.use(apiLimiter);
+// about the person, not a shop
 router.use('/auth', authRoutes);
-router.use('/services', serviceRoutes);
-router.use('/barbers', barberRoutes);
-router.use('/settings', settingsRoutes);
-router.use('/slots', slotRoutes);
-router.use('/bookings', bookingRoutes);
 router.use('/push', pushRoutes);
-router.use('/uploads', uploadRoutes);
-router.use('/stats', statsRoutes);
-router.use('/waitlist', waitlistRoutes);
+
+// mergeParams lets the shop routes read :slug
+const shopRoutes = Router({ mergeParams: true });
+for (const [path, routes] of Object.entries(PER_SHOP)) {
+  shopRoutes.use(path, requireAuth, loadShop, routes);
+  // The addresses from before there were several shops still work and mean the first
+  // shop, so apps that are already installed keep working.
+  router.use(path, requireAuth, loadShop, routes);
+}
+router.use('/shops/:slug', shopRoutes);
 
 export default router;

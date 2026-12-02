@@ -1,4 +1,5 @@
 import type { Role } from '../models/User';
+import type { ShopDoc } from '../models/Shop';
 
 declare global {
   namespace Express {
@@ -10,6 +11,9 @@ declare global {
         name: string;
         role: Role;
       };
+      // set by loadShop: the shop this request is about, and whether the user runs it
+      shop?: ShopDoc;
+      isShopOwner?: boolean;
     }
   }
 }

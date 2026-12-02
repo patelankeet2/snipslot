@@ -16,6 +16,7 @@ router.delete('/subscribe', requireAuth, validate({ body: unsubscribeSchema }), 
 router.post(
   '/test',
   requireAuth,
+  // owners of any shop can check their own devices
   requireRole('owner'),
   validate({ body: testPushSchema }),
   sendTest,
