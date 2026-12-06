@@ -75,6 +75,11 @@ export class EmailFactory {
     }
   }
 
+  // a one off message with one button, eg "your shop is open"
+  notice(name: string, subject: string, message: string, button: { text: string; path: string }) {
+    return this.layout(subject, message, name, button);
+  }
+
   waitlist(name: string, subject: string, message: string, path: string): EmailContent {
     return this.layout(subject, message, name, { text: 'Book now', path });
   }

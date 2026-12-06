@@ -3,7 +3,14 @@ import type { HydratedDocument } from 'mongoose';
 import { requireAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { myBookingsQuerySchema } from '../validators/booking.schemas';
-import { bookingRepository, emailService, shopRepository, waitlistRepository } from '../container';
+import {
+  bookingRepository,
+  emailService,
+  shopRepository,
+  shopService,
+  waitlistRepository,
+} from '../container';
+import { shopRequestSchema } from '../validators/shop.schemas';
 
 // What belongs to the person across every shop, for the screens that are not about one shop
 const router = Router();
@@ -35,7 +42,14 @@ router.get('/shops', requireAuth, async (req, res) => {
     shops: open.map(short),
     owned: owned.map(short),
     emailEnabled: emailService.enabled,
+    isAdmin: shopService.isAdmin(req.user!.email),
   });
+});
+
+// ask to open a shop; it opens for customers once an admin approves it
+router.post('/shops', requireAuth, validate({ body: shopRequestSchema }), async (req, res) => {
+  const shop = await shopService.request(req.user!.id, req.body);
+  res.status(201).json({ shop: { slug: shop.slug, name: shop.name, status: shop.status } });
 });
 
 router.get(

@@ -47,6 +47,27 @@ export class ShopRepository extends BaseRepository<IShop> {
     return this.model.find({ _id: { $in: members.map((m) => m.shopId) } }).sort({ name: 1 });
   }
 
+  setStatus(shopId: Types.ObjectId, status: IShop['status']) {
+    return this.model.findByIdAndUpdate(shopId, { $set: { status } }, { returnDocument: 'after' });
+  }
+
+  // every shop with its owners, newest requests first, for the admin page
+  async listWithOwners() {
+    const shops = await this.model.find().sort({ status: 1, createdAt: -1 });
+    const members = await MembershipModel.find({ shopId: { $in: shops.map((s) => s._id) } })
+      .populate<{ user: { name: string; email: string } }>('user', 'name email')
+      .lean();
+    return shops.map((shop) => ({
+      slug: shop.slug,
+      name: shop.name,
+      status: shop.status,
+      createdAt: shop.createdAt,
+      owners: members
+        .filter((m) => m.shopId.equals(shop._id) && m.user)
+        .map((m) => ({ name: m.user.name, email: m.user.email })),
+    }));
+  }
+
   countShopsOwnedBy(userId: Types.ObjectId | string) {
     return MembershipModel.countDocuments({ user: userId });
   }

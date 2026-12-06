@@ -4,6 +4,7 @@ import express from 'express';
 import { DateTime } from 'luxon';
 import { createApp } from '../../src/app';
 import { BookingModel } from '../../src/models/Booking';
+import { UserModel } from '../../src/models/User';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createShop, createUser, seedShop } from '../helpers/factory';
 import { FakePayments } from '../helpers/fakePayments';
@@ -87,6 +88,13 @@ control.post('/second-shop', async (_req, res) => {
   const shop = await seedShop('north');
   const owner = await createUser('owner', 'Nina', 'north');
   res.json({ ownerToken: owner.token, fadeId: shop.fade.id, jordanId: shop.jordan.id });
+});
+
+// a platform admin: on the admin list (OWNER_EMAILS in the test settings) and owner of the first shop
+control.post('/admin', async (_req, res) => {
+  const admin = await createUser('owner', 'Platform Admin');
+  await UserModel.updateOne({ _id: admin.user._id }, { email: 'owner@test.nz' });
+  res.json({ token: admin.token });
 });
 
 async function start() {

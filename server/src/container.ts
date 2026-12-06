@@ -4,6 +4,7 @@ import { DepositService } from './services/DepositService';
 import { UserRepository } from './repositories/UserRepository';
 import { ServiceRepository } from './repositories/ServiceRepository';
 import { BarberRepository } from './repositories/BarberRepository';
+import { ShopService } from './services/ShopService';
 import { ShopRepository } from './repositories/ShopRepository';
 import { BookingRepository } from './repositories/BookingRepository';
 import { GoogleTokenVerifier } from './services/GoogleTokenVerifier';
@@ -75,5 +76,13 @@ export const waitlistService = new WaitlistService(
   pushService,
   emailService,
   emailFactory,
+);
+export const shopService = new ShopService(
+  shopRepository,
+  userRepository,
+  pushService,
+  emailService,
+  emailFactory,
+  env.ownerEmails,
 );
 export const reminderJob = new ReminderJob(bookingRepository, shopRepository, depositService);
