@@ -6,11 +6,14 @@ import { InstallCard } from '../components/InstallCard';
 import { NotificationsCard } from '../components/NotificationsCard';
 import { EmailCard } from '../components/EmailCard';
 import { useAuth } from '../hooks/useAuth';
+import { useShops } from '../hooks/useShops';
+import { Link } from 'react-router-dom';
 
 export default function ProfilePage() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
+  const { isAdmin } = useShops();
 
   if (!user) return null;
 
@@ -43,6 +46,18 @@ export default function ProfilePage() {
           </span>
         </div>
       </div>
+
+      {user.role === 'owner' && (
+        <Link to="/bookings" className="btn btn-ghost btn-block">
+          <Icon name="calendar" size={18} /> My own bookings at other shops
+        </Link>
+      )}
+
+      {isAdmin && (
+        <Link to="/admin" className="btn btn-ghost btn-block">
+          <Icon name="lock" size={18} /> Admin: approve shops
+        </Link>
+      )}
 
       <NotificationsCard />
 

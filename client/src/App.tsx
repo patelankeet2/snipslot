@@ -11,6 +11,7 @@ import HomeRedirect, { OldBookAddress, OldOwnerAddress } from './pages/HomeRedir
 import ProfilePage from './pages/ProfilePage';
 import NotFoundPage from './pages/NotFoundPage';
 import ShopsPage from './pages/ShopsPage';
+import AdminPage from './pages/AdminPage';
 import BookPage from './pages/customer/BookPage';
 import MyBookingsPage from './pages/customer/MyBookingsPage';
 import SchedulePage from './pages/owner/SchedulePage';
@@ -40,11 +41,10 @@ export default function App() {
                 <Route index element={<HomeRedirect />} />
                 <Route path="profile" element={<ProfilePage />} />
                 <Route path="shops" element={<ShopsPage />} />
+                <Route path="admin" element={<AdminPage />} />
 
-                <Route element={<ProtectedRoute roles={['customer']} />}>
-                  {/* every shop's bookings in one list */}
-                  <Route path="bookings" element={<MyBookingsPage />} />
-                </Route>
+                {/* every shop's bookings in one list; owners can be customers of other shops */}
+                <Route path="bookings" element={<MyBookingsPage />} />
 
                 {/* one shop: /s/<slug>/... */}
                 <Route path="s/:slug" element={<ShopScope />}>

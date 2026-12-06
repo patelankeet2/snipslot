@@ -22,6 +22,7 @@ function show(user: Partial<User>, emailEnabled = true) {
           signIn: vi.fn(),
           signOut: vi.fn(),
           updateProfile,
+          refreshUser: vi.fn(),
         }}
       >
         <EmailCard />

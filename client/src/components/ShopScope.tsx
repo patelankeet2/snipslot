@@ -21,5 +21,17 @@ export function ShopScope() {
   // offline the list may be missing, so let the saved pages try
   if (!known && online) return <NotFoundPage />;
   if (user?.role === 'customer') rememberShop(slug);
-  return <Outlet />;
+  const mine = owned.find((s) => s.slug === slug);
+  return (
+    <>
+      {mine && mine.status !== 'active' && (
+        <p className="notice" role="status">
+          {mine.status === 'pending'
+            ? 'Your shop is waiting for approval. Customers cannot see it yet, but you can set up your services, barbers and hours.'
+            : 'This shop is suspended, so customers cannot see it. Contact the platform admin.'}
+        </p>
+      )}
+      <Outlet />
+    </>
+  );
 }

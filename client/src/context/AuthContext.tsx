@@ -96,9 +96,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [updateUser],
   );
 
+  const refreshUser = useCallback(async () => updateUser(await authApi.session()), [updateUser]);
+
   const value = useMemo(
-    () => ({ user, loading, signIn, signOut, updateProfile }),
-    [user, loading, signIn, signOut, updateProfile],
+    () => ({ user, loading, signIn, signOut, updateProfile, refreshUser }),
+    [user, loading, signIn, signOut, updateProfile, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

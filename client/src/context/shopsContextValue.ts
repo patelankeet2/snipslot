@@ -3,9 +3,19 @@ import type { ShopDirectory } from '../api/shops';
 
 export interface ShopsValue extends ShopDirectory {
   loading: boolean;
+  reload: () => void;
 }
 
-export const EMPTY_SHOPS: ShopDirectory = { shops: [], owned: [], emailEnabled: false };
+export const EMPTY_SHOPS: ShopDirectory = {
+  shops: [],
+  owned: [],
+  emailEnabled: false,
+  isAdmin: false,
+};
 
 // kept apart from the provider component so React fast refresh works
-export const ShopsContext = createContext<ShopsValue>({ ...EMPTY_SHOPS, loading: true });
+export const ShopsContext = createContext<ShopsValue>({
+  ...EMPTY_SHOPS,
+  loading: true,
+  reload: () => undefined,
+});

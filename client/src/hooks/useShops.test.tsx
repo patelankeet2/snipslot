@@ -12,7 +12,15 @@ const shop = (slug: string, status: ShopSummary['status'] = 'active'): ShopSumma
 });
 
 function shopsWith(value: Partial<ShopsValue>) {
-  const full: ShopsValue = { shops: [], owned: [], emailEnabled: false, loading: false, ...value };
+  const full: ShopsValue = {
+    shops: [],
+    owned: [],
+    emailEnabled: false,
+    isAdmin: false,
+    loading: false,
+    reload: () => undefined,
+    ...value,
+  };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ShopsContext.Provider value={full}>{children}</ShopsContext.Provider>
   );

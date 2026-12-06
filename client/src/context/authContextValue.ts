@@ -7,6 +7,8 @@ export interface AuthContextValue {
   signIn: (credential: string) => Promise<User>;
   signOut: () => Promise<void>;
   updateProfile: (changes: Pick<User, 'emailUpdates'>) => Promise<void>;
+  // ask the server again, eg after opening a shop made this person an owner
+  refreshUser: () => Promise<void>;
 }
 
 // kept apart from the provider component so React fast refresh works

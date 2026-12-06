@@ -15,6 +15,7 @@ function renderAt(path: string, value: Partial<AuthContextValue>) {
     signIn: async () => userWith('customer'),
     signOut: async () => undefined,
     updateProfile: async () => undefined,
+    refreshUser: async () => undefined,
     ...value,
   };
   return render(

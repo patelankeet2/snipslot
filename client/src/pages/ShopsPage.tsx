@@ -5,6 +5,7 @@ import { Spinner } from '../components/Spinner';
 import { Icon } from '../components/Icon';
 import { useShops } from '../hooks/useShops';
 import { useAuth } from '../hooks/useAuth';
+import { RequestShopForm } from '../components/RequestShopForm';
 
 // Choose a shop to book at. Owners also see the shops they run.
 export default function ShopsPage() {
@@ -61,6 +62,8 @@ export default function ShopsPage() {
           ))}
         </ul>
       )}
+
+      {!owned.some((s) => s.status === 'pending') && <RequestShopForm />}
     </section>
   );
 }

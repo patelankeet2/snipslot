@@ -2482,3 +2482,24 @@ svg {
   font-weight: 600;
   color: var(--muted);
 }
+
+/* ---------- admin ---------- */
+.admin-shop {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-status-pending {
+  background: var(--warn-50);
+  color: var(--warn);
+}
+
+.admin-status-active {
+  background: var(--success-50);
+  color: var(--success);
+}
+
+.admin-status-suspended {
+  background: var(--danger-50);
+  color: var(--danger);
+}
