@@ -173,6 +173,8 @@ The database name must be typed, and anything that does not end in `_dev` also n
 - Owner notifications, reminder times and dashboard figures are per shop. Only the first shop can take deposits, because one Stripe account must not hold several businesses' money.
 - `tests/integration/shops.test.ts` tries to cross from one shop into another through every owner and customer route.
 - In the app each shop has its own pages: `/s/<slug>/book` and `/s/<slug>/owner/...`. `/shops` lists the shops, and with more than one the app asks where to book and remembers the choice.
+- Anyone signed in can ask to open a shop from the Shops page (`POST /api/shops`). It starts as `pending`: its owner can set it up, customers cannot see it. One waiting request per person, at most 3 shops each.
+- Platform admins are the people in `OWNER_EMAILS`. They approve or suspend shops on the Admin page (`/api/admin/shops`), and the owner is told by push, or by email when no push arrives. The first shop can never be closed.
 - My bookings shows every shop in one list (`GET /api/me/bookings`), and each booking is changed in its own shop. The old app addresses (`/book`, `/owner/<page>`) forward to the right shop, so notifications and installed apps keep working.
 
 ## Tests
