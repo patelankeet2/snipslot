@@ -218,6 +218,26 @@ export class BookingRepository extends BaseRepository<IBooking> {
       .populate('service', 'name durationMin');
   }
 
+  // a customer's own bookings in every shop, each with its shop filled in
+  findForCustomerEverywhere(customerId: string, scope: 'upcoming' | 'past', now = new Date()) {
+    const customer = new Types.ObjectId(customerId);
+    const filter =
+      scope === 'upcoming'
+        ? { customer, status: 'booked' as const, end: { $gte: now } }
+        : {
+            customer,
+            ...NOT_A_HOLD,
+            $or: [{ status: { $ne: 'booked' as const } }, { end: { $lt: now } }],
+          };
+    return this.model
+      .find(filter)
+      .sort({ start: scope === 'upcoming' ? 1 : -1 })
+      .limit(50)
+      .populate('shopId', 'slug name')
+      .populate('barber', 'name')
+      .populate('service', 'name durationMin');
+  }
+
   // every booking that starts inside the window, with names filled in for display
   findForDay(shopId: Types.ObjectId, from: Date, to: Date) {
     return this.model

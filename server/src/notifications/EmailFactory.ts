@@ -75,8 +75,8 @@ export class EmailFactory {
     }
   }
 
-  waitlist(name: string, subject: string, message: string): EmailContent {
-    return this.layout(subject, message, name, { text: 'Book now', path: '/book' });
+  waitlist(name: string, subject: string, message: string, path: string): EmailContent {
+    return this.layout(subject, message, name, { text: 'Book now', path });
   }
 
   private build(

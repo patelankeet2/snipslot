@@ -96,7 +96,7 @@ export class WaitlistService {
 
       // one person's failed message must not stop the others
       try {
-        await this.tell(customerId, entry.id, service.name!, barber.name!, date);
+        await this.tell(shop, customerId, entry.id, service.name!, barber.name!, date);
         told++;
       } catch (err) {
         logger.warn('Waitlist message failed', {
@@ -109,6 +109,7 @@ export class WaitlistService {
   }
 
   private async tell(
+    shop: ShopDoc,
     customerId: string,
     entryId: string,
     service: string,
@@ -120,12 +121,17 @@ export class WaitlistService {
     const title = 'A time has opened up';
 
     const sent = await this.push
-      .sendToUser(customerId, { title, body: message, url: '/book', tag: `waitlist-${entryId}` })
+      .sendToUser(customerId, {
+        title,
+        body: message,
+        url: `/s/${shop.slug}/book`,
+        tag: `waitlist-${entryId}`,
+      })
       .then((result) => result.sent)
       .catch(() => 0);
     if (sent === 0) {
       await this.emails.send(customerId, (name) =>
-        this.emailFactory.waitlist(name, title, message),
+        this.emailFactory.waitlist(name, title, message, `/s/${shop.slug}/book`),
       );
     }
   }

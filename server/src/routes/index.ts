@@ -14,6 +14,7 @@ import uploadRoutes from './upload.routes';
 import { apiLimiter } from '../middleware/rateLimit';
 import { requireAuth } from '../middleware/auth';
 import { loadShop } from '../middleware/shop';
+import meRoutes from './me.routes';
 
 // Everything that belongs to one shop
 const PER_SHOP = {
@@ -38,6 +39,8 @@ router.use(apiLimiter);
 // about the person, not a shop
 router.use('/auth', authRoutes);
 router.use('/push', pushRoutes);
+// /shops and /me/...: across all shops
+router.use('/', meRoutes);
 
 // mergeParams lets the shop routes read :slug
 const shopRoutes = Router({ mergeParams: true });

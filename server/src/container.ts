@@ -30,7 +30,7 @@ const userRepository = new UserRepository();
 const serviceRepository = new ServiceRepository();
 const barberRepository = new BarberRepository();
 export const shopRepository = new ShopRepository();
-const bookingRepository = new BookingRepository();
+export const bookingRepository = new BookingRepository();
 
 export const authService = new AuthService(
   userRepository,
@@ -67,8 +67,9 @@ export const emailService = new EmailService(
     ? new BrevoEmailSender(env.BREVO_API_KEY!, { email: env.EMAIL_FROM!, name: 'SnipSlot' })
     : null,
 );
+export const waitlistRepository = new WaitlistRepository();
 export const waitlistService = new WaitlistService(
-  new WaitlistRepository(),
+  waitlistRepository,
   shopRepository,
   bookingService,
   pushService,

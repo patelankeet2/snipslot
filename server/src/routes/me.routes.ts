@@ -1,0 +1,57 @@
+import { Router } from 'express';
+import type { HydratedDocument } from 'mongoose';
+import { requireAuth } from '../middleware/auth';
+import { validate } from '../middleware/validate';
+import { myBookingsQuerySchema } from '../validators/booking.schemas';
+import { bookingRepository, emailService, shopRepository, waitlistRepository } from '../container';
+
+// What belongs to the person across every shop, for the screens that are not about one shop
+const router = Router();
+
+type Shop = { _id: unknown; slug: string; name: string };
+
+// the shop comes back filled in; the app needs its address and name next to each item
+const withShop = (doc: HydratedDocument<{ shopId?: unknown }>) => {
+  const shop = doc.shopId as Shop | null;
+  return {
+    ...doc.toJSON(),
+    shopId: shop ? String(shop._id) : undefined,
+    shop: shop ? { slug: shop.slug, name: shop.name } : undefined,
+  };
+};
+
+// the shops people can book at, the ones they run, and what the platform has set up
+router.get('/shops', requireAuth, async (req, res) => {
+  const [open, owned] = await Promise.all([
+    shopRepository.findActive(),
+    shopRepository.ownedBy(req.user!.id),
+  ]);
+  const short = (s: Shop & { status: string }) => ({
+    slug: s.slug,
+    name: s.name,
+    status: s.status,
+  });
+  res.json({
+    shops: open.map(short),
+    owned: owned.map(short),
+    emailEnabled: emailService.enabled,
+  });
+});
+
+router.get(
+  '/me/bookings',
+  requireAuth,
+  validate({ query: myBookingsQuerySchema }),
+  async (req, res) => {
+    const scope = req.query.scope === 'past' ? 'past' : 'upcoming';
+    const bookings = await bookingRepository.findForCustomerEverywhere(req.user!.id, scope);
+    res.json({ bookings: bookings.map(withShop) });
+  },
+);
+
+router.get('/me/waitlist', requireAuth, async (req, res) => {
+  const entries = await waitlistRepository.findForCustomerEverywhere(req.user!.id);
+  res.json({ entries: entries.map(withShop) });
+});
+
+export default router;

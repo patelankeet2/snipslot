@@ -110,7 +110,7 @@ describe('when a time frees up', () => {
     expect(sendToUser.mock.calls.map(([id]) => id)).toEqual([shop.aroha.user.id]);
     expect(sendToUser.mock.calls[0][1]).toMatchObject({
       title: 'A time has opened up',
-      url: '/book',
+      url: '/s/snipslot/book',
     });
   });
 

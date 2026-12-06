@@ -5,7 +5,7 @@ import { DateTime } from 'luxon';
 import { createApp } from '../../src/app';
 import { BookingModel } from '../../src/models/Booking';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
-import { createUser, seedShop } from '../helpers/factory';
+import { createShop, createUser, seedShop } from '../helpers/factory';
 import { FakePayments } from '../helpers/fakePayments';
 import { payments } from '../../src/config/payments';
 
@@ -79,6 +79,14 @@ control.get('/pay/:id', (req, res) => {
 
 control.get('/pay/:id/done', (req, res) => {
   res.redirect(pay.pay(req.params.id).request.successUrl);
+});
+
+// a second open shop with its own owner, for the tests that cross between shops
+control.post('/second-shop', async (_req, res) => {
+  await createShop('north', { name: 'North Cuts' });
+  const shop = await seedShop('north');
+  const owner = await createUser('owner', 'Nina', 'north');
+  res.json({ ownerToken: owner.token, fadeId: shop.fade.id, jordanId: shop.jordan.id });
 });
 
 async function start() {

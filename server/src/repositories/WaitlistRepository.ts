@@ -39,6 +39,15 @@ export class WaitlistRepository extends BaseRepository<IWaitlistEntry> {
       .populate('service', 'name');
   }
 
+  findForCustomerEverywhere(customerId: string) {
+    return this.model
+      .find({ customer: id(customerId), expiresAt: { $gt: new Date() } })
+      .sort({ date: 1 })
+      .populate('shopId', 'slug name')
+      .populate('barber', 'name')
+      .populate('service', 'name');
+  }
+
   findWaiting(barberId: string, date: string) {
     return this.model
       .find({ barber: id(barberId), date })

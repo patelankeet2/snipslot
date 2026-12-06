@@ -42,6 +42,11 @@ export class ShopRepository extends BaseRepository<IShop> {
     return members.map((m) => m.user.toString());
   }
 
+  async ownedBy(userId: string) {
+    const members = await MembershipModel.find({ user: userId }).select('shopId');
+    return this.model.find({ _id: { $in: members.map((m) => m.shopId) } }).sort({ name: 1 });
+  }
+
   countShopsOwnedBy(userId: Types.ObjectId | string) {
     return MembershipModel.countDocuments({ user: userId });
   }
