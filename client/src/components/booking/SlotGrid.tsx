@@ -11,6 +11,8 @@ interface Props {
   selected: string | null;
   onSelect: (slot: Slot) => void;
   excludeBookingId?: string;
+  // the booking's own shop when moving it from My bookings
+  shop?: string;
 }
 
 // Free start times for the chosen day, grouped into morning / afternoon / evening
@@ -21,14 +23,15 @@ export function SlotGrid({
   selected,
   onSelect,
   excludeBookingId,
+  shop,
 }: Props) {
   const {
     data: slots,
     loading,
     error,
   } = useLoader(
-    () => bookingsApi.slots({ serviceId, barberId, date, excludeBookingId }),
-    [serviceId, barberId, date, excludeBookingId],
+    () => bookingsApi.slots({ serviceId, barberId, date, excludeBookingId }, shop),
+    [serviceId, barberId, date, excludeBookingId, shop],
   );
 
   if (loading) return <Spinner label="Finding free times" />;

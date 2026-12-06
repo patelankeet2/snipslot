@@ -1,13 +1,16 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { ShopsProvider } from './context/ShopsContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Layout } from './components/Layout';
+import { ShopScope } from './components/ShopScope';
 import { SyncManager } from './components/SyncManager';
 import LoginPage from './pages/LoginPage';
-import HomeRedirect from './pages/HomeRedirect';
+import HomeRedirect, { OldBookAddress, OldOwnerAddress } from './pages/HomeRedirect';
 import ProfilePage from './pages/ProfilePage';
 import NotFoundPage from './pages/NotFoundPage';
+import ShopsPage from './pages/ShopsPage';
 import BookPage from './pages/customer/BookPage';
 import MyBookingsPage from './pages/customer/MyBookingsPage';
 import SchedulePage from './pages/owner/SchedulePage';
@@ -27,21 +30,37 @@ export default function App() {
 
             {/* everything below needs a signed in user */}
             <Route element={<ProtectedRoute />}>
-              <Route element={<Layout />}>
+              <Route
+                element={
+                  <ShopsProvider>
+                    <Layout />
+                  </ShopsProvider>
+                }
+              >
                 <Route index element={<HomeRedirect />} />
                 <Route path="profile" element={<ProfilePage />} />
+                <Route path="shops" element={<ShopsPage />} />
 
                 <Route element={<ProtectedRoute roles={['customer']} />}>
-                  <Route path="book" element={<BookPage />} />
+                  {/* every shop's bookings in one list */}
                   <Route path="bookings" element={<MyBookingsPage />} />
                 </Route>
 
-                <Route path="owner" element={<ProtectedRoute roles={['owner']} />}>
-                  <Route path="today" element={<SchedulePage />} />
-                  <Route path="dashboard" element={<DashboardPage />} />
-                  <Route path="services" element={<ServicesPage />} />
-                  <Route path="barbers" element={<BarbersPage />} />
+                {/* one shop: /s/<slug>/... */}
+                <Route path="s/:slug" element={<ShopScope />}>
+                  <Route index element={<OldBookAddress />} />
+                  <Route path="book" element={<BookPage />} />
+                  <Route path="owner" element={<ProtectedRoute roles={['owner']} />}>
+                    <Route path="today" element={<SchedulePage />} />
+                    <Route path="dashboard" element={<DashboardPage />} />
+                    <Route path="services" element={<ServicesPage />} />
+                    <Route path="barbers" element={<BarbersPage />} />
+                  </Route>
                 </Route>
+
+                {/* old addresses, still used by installed apps and notifications */}
+                <Route path="book" element={<OldBookAddress />} />
+                <Route path="owner/:page" element={<OldOwnerAddress />} />
               </Route>
             </Route>
 

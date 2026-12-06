@@ -61,6 +61,7 @@ export function RescheduleForm({ booking, barber, openingHours, onSubmit, onCanc
             barberId={barber.id}
             date={date}
             excludeBookingId={booking.id}
+            shop={booking.shop?.slug}
             selected={slot?.start ?? null}
             onSelect={setSlot}
           />

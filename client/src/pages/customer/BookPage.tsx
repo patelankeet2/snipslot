@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { useShops } from '../../hooks/useShops';
 import { PageHeader } from '../../components/PageHeader';
 import { EmptyState } from '../../components/EmptyState';
 import { Spinner } from '../../components/Spinner';
@@ -26,6 +27,8 @@ import type { Barber, Service } from '../../types';
 const STEPS = ['Service', 'Barber', 'Time', 'Confirm'];
 
 export default function BookPage() {
+  const { several, nameOf } = useShops();
+  const { slug } = useParams();
   // everything the flow needs, loaded once
   const catalog = useLoader(() =>
     Promise.all([servicesApi.list(), barbersApi.list(), settingsApi.get()]),
@@ -144,7 +147,17 @@ export default function BookPage() {
 
   return (
     <section className="page">
-      <PageHeader title="Book an appointment" subtitle="Pick a service, a barber and a time." />
+      <PageHeader
+        title="Book an appointment"
+        subtitle={several ? `At ${nameOf(slug)}.` : 'Pick a service, a barber and a time.'}
+        action={
+          several && (
+            <Link to="/shops" className="btn btn-ghost btn-sm">
+              Change shop
+            </Link>
+          )
+        }
+      />
 
       <ol className="stepper" aria-label="Booking steps">
         {STEPS.map((label, i) => (

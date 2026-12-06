@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useShops } from '../hooks/useShops';
 import { useAuth } from '../hooks/useAuth';
 import { Icon, type IconName } from './Icon';
 import { OfflineBanner } from './OfflineBanner';
@@ -11,25 +12,42 @@ interface NavItem {
 }
 
 // Each role only sees the screens it can actually use
-const NAV: Record<Role, NavItem[]> = {
-  customer: [
-    { to: '/book', label: 'Book', icon: 'scissors' },
-    { to: '/bookings', label: 'My bookings', icon: 'calendar' },
-    { to: '/profile', label: 'Profile', icon: 'user' },
-  ],
-  owner: [
-    { to: '/owner/today', label: 'Schedule', icon: 'calendar' },
-    { to: '/owner/dashboard', label: 'Dashboard', icon: 'chart' },
-    { to: '/owner/services', label: 'Services', icon: 'scissors' },
-    { to: '/owner/barbers', label: 'Barbers', icon: 'users' },
-    { to: '/profile', label: 'Profile', icon: 'user' },
-  ],
-};
+const nav = (
+  role: Role,
+  { bookPath, ownerPath, shops }: ReturnType<typeof useShops>,
+  slug?: string,
+): NavItem[] =>
+  ({
+    customer: [
+      // the shop on screen, otherwise the one chosen last time
+      {
+        to: shops.some((s) => s.slug === slug) ? `/s/${slug}/book` : bookPath,
+        label: 'Book',
+        icon: 'scissors' as IconName,
+      },
+      { to: '/bookings', label: 'My bookings', icon: 'calendar' as IconName },
+      { to: '/profile', label: 'Profile', icon: 'user' as IconName },
+    ],
+    // the shop on screen if they run it, otherwise their first shop
+    owner: [
+      { to: ownerPath('today', slug), label: 'Schedule', icon: 'calendar' as IconName },
+      { to: ownerPath('dashboard', slug), label: 'Dashboard', icon: 'chart' as IconName },
+      { to: ownerPath('services', slug), label: 'Services', icon: 'scissors' as IconName },
+      { to: ownerPath('barbers', slug), label: 'Barbers', icon: 'users' as IconName },
+      { to: '/profile', label: 'Profile', icon: 'user' as IconName },
+    ],
+  })[role];
 
 export function Layout() {
   const { user } = useAuth();
+  const shops = useShops();
+  // the header sits above the shop pages, so it reads the shop from the address itself
+  const slug = /^\/s\/([^/]+)/.exec(useLocation().pathname)?.[1];
   if (!user) return null;
-  const items = NAV[user.role];
+  const ownSlug = shops.owned.some((s) => s.slug === slug) ? slug : undefined;
+  const items = nav(user.role, shops, user.role === 'owner' ? ownSlug : slug);
+  // which shop this is, when there is more than one to think about
+  const shopName = slug && (shops.several || shops.owned.length > 1) ? shops.nameOf(slug) : null;
 
   return (
     <div className="app-shell">
@@ -42,11 +60,12 @@ export function Layout() {
           <img src="/logo.svg" alt="" width={34} height={34} />
           <span className="brand-name">SnipSlot</span>
           {user.role === 'owner' && <span className="badge badge-owner">Owner</span>}
+          {shopName && <span className="brand-shop">{shopName}</span>}
         </Link>
 
         <nav className="topnav" aria-label="Main">
           {items.map((item) => (
-            <NavLink key={item.to} to={item.to}>
+            <NavLink key={item.label} to={item.to}>
               <Icon name={item.icon} size={18} />
               {item.label}
             </NavLink>
@@ -71,7 +90,7 @@ export function Layout() {
       {/* thumb friendly tab bar on phones, hidden on wider screens */}
       <nav className="tabbar" aria-label="Main">
         {items.map((item) => (
-          <NavLink key={item.to} to={item.to}>
+          <NavLink key={item.label} to={item.to}>
             <Icon name={item.icon} size={22} />
             <span>{item.label}</span>
           </NavLink>

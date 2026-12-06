@@ -14,7 +14,7 @@ export function WaitlistSection() {
 
   const leave = async (entry: WaitlistEntry) => {
     try {
-      await waitlistApi.leave(entry.id);
+      await waitlistApi.leave(entry);
       setData((list) => list?.filter((e) => e.id !== entry.id) ?? null);
       notify('You left the waitlist', 'info');
     } catch (err) {
@@ -34,6 +34,7 @@ export function WaitlistSection() {
               <strong>{formatLongDate(entry.date)}</strong>
               <span className="muted small">
                 {entry.service.name} with {entry.barber.name}
+                {entry.shop && ` at ${entry.shop.name}`}
               </span>
             </span>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => leave(entry)}>

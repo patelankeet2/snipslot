@@ -2457,3 +2457,28 @@ svg {
   justify-items: center;
   gap: 12px;
 }
+
+/* ---------- several shops ---------- */
+.shop-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.shop-list .choice {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* the shop on screen, next to the logo, when there is more than one */
+.brand-shop {
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}

@@ -1,8 +1,28 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useShops } from '../hooks/useShops';
+import { Spinner } from '../components/Spinner';
 
-// "/" sends each role to its main screen
+// "/" sends each role to its main screen in the right shop
 export default function HomeRedirect() {
   const { user } = useAuth();
-  return <Navigate to={user?.role === 'owner' ? '/owner/today' : '/book'} replace />;
+  const { loading, bookPath, ownerPath } = useShops();
+  if (loading) return <Spinner label="Finding your shop" />;
+  return <Navigate to={user?.role === 'owner' ? ownerPath('today') : bookPath} replace />;
+}
+
+// The addresses from before there were several shops: /book and /owner/<page>
+export function OldBookAddress() {
+  const { loading, bookPath } = useShops();
+  if (loading) return <Spinner />;
+  return <Navigate to={bookPath} replace />;
+}
+
+export function OldOwnerAddress() {
+  const { page = 'today' } = useParams();
+  const { user } = useAuth();
+  const { loading, ownerPath, bookPath } = useShops();
+  if (loading) return <Spinner />;
+  // a customer following an old owner link is better off booking
+  return <Navigate to={user?.role === 'owner' ? ownerPath(page) : bookPath} replace />;
 }

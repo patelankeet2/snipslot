@@ -15,6 +15,7 @@ import { errorMessage } from '../../api/client';
 import { useLoader } from '../../hooks/useLoader';
 import { useToast } from '../../hooks/useToast';
 import { useOutbox } from '../../hooks/useOutbox';
+import { useShops } from '../../hooks/useShops';
 import { DATA_SYNCED } from '../../components/SyncManager';
 import {
   dateParts,
@@ -38,11 +39,16 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
 export default function MyBookingsPage() {
   const [tab, setTab] = useState<Tab>('upcoming');
   const bookings = useLoader(() => bookingsApi.mine(tab), [tab]);
-  // needed for the reschedule picker (working days and opening hours)
-  const extras = useLoader(() => Promise.all([barbersApi.list(), settingsApi.get()]));
+  const [moving, setMoving] = useState<MyBooking | null>(null);
+  // the reschedule picker needs the working days and opening hours of the booking's own shop
+  const movingShop = moving?.shop?.slug;
+  const extras = useLoader(
+    () => Promise.all([barbersApi.list(false, movingShop), settingsApi.get(movingShop)]),
+    [movingShop],
+  );
+  const { bookPath, several } = useShops();
   const { notify } = useToast();
 
-  const [moving, setMoving] = useState<MyBooking | null>(null);
   const [cancelling, setCancelling] = useState<MyBooking | null>(null);
   const [reviewing, setReviewing] = useState<MyBooking | null>(null);
 
@@ -63,12 +69,15 @@ export default function MyBookingsPage() {
   useEffect(() => {
     const result = params.get('deposit');
     const id = params.get('booking');
-    if (!result || !id || handled.current) return;
+    // wait for the list, which says which shop the booking is in
+    if (!result || !id || handled.current || !bookings.data) return;
     handled.current = true;
     setParams({}, { replace: true });
     if (result !== 'paid') return;
+    const booking = bookings.data.find((b) => b.id === id);
+    if (!booking) return;
     bookingsApi
-      .refreshPayment(id)
+      .refreshPayment(booking)
       .then((b) =>
         b.payment?.status === 'paid'
           ? notify('Deposit paid, you are booked in')
@@ -76,7 +85,7 @@ export default function MyBookingsPage() {
       )
       .catch((err) => notify(errorMessage(err), 'error'))
       .finally(reload);
-  }, [params, setParams, notify, reload]);
+  }, [params, setParams, notify, reload, bookings.data]);
 
   const reschedule = async (start: string) => {
     if (!moving) return;
@@ -98,7 +107,7 @@ export default function MyBookingsPage() {
 
   const review = async (rating: number, comment: string) => {
     if (!reviewing) return;
-    const updated = await bookingsApi.review(reviewing.id, rating, comment);
+    const updated = await bookingsApi.review(reviewing, rating, comment);
     bookings.setData((list) => list?.map((b) => (b.id === updated.id ? updated : b)) ?? null);
     setReviewing(null);
     notify('Thanks for your review');
@@ -127,7 +136,7 @@ export default function MyBookingsPage() {
         title="My bookings"
         subtitle="Your upcoming and past appointments."
         action={
-          <Link to="/book" className="btn btn-primary">
+          <Link to={bookPath} className="btn btn-primary">
             <Icon name="plus" size={18} /> New booking
           </Link>
         }
@@ -162,7 +171,7 @@ export default function MyBookingsPage() {
           }
           action={
             tab === 'upcoming' && (
-              <Link className="btn btn-primary" to="/book">
+              <Link className="btn btn-primary" to={bookPath}>
                 Book now
               </Link>
             )
@@ -198,8 +207,9 @@ export default function MyBookingsPage() {
                   {formatShortDate(b.start)}, {formatTime(b.start)} to {formatTime(b.end)}
                 </p>
                 <p className="muted">
-                  with {b.barber.name} · {formatDuration(b.service.durationMin)} ·{' '}
-                  {formatPrice(b.priceAtBooking)}
+                  with {b.barber.name}
+                  {several && b.shop && ` at ${b.shop.name}`} ·{' '}
+                  {formatDuration(b.service.durationMin)} · {formatPrice(b.priceAtBooking)}
                 </p>
                 {depositText(b) && <p className="muted small">{depositText(b)}</p>}
                 {b.notes && <p className="booking-notes">“{b.notes}”</p>}
@@ -241,7 +251,7 @@ export default function MyBookingsPage() {
                     <>
                       <a
                         className="btn btn-ghost btn-sm"
-                        href={bookingsApi.calendarUrl(b.id)}
+                        href={bookingsApi.calendarUrl(b)}
                         download
                       >
                         <Icon name="plus" size={16} /> Calendar

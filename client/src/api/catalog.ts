@@ -1,4 +1,4 @@
-import { api } from './client';
+import { api, shopPath } from './client';
 import type {
   Barber,
   Booking,
@@ -21,51 +21,61 @@ export type BarberInput = Pick<Barber, 'name' | 'workingDays'> & {
   photoUrl?: string;
 };
 
+// Everything here belongs to one shop: the one on screen, unless another is given
+const all = (yes: boolean) => (yes ? '?all=true' : '');
+
 export const servicesApi = {
-  list: (all = false) =>
-    api.get<{ services: Service[] }>(`/services${all ? '?all=true' : ''}`).then((r) => r.services),
+  list: (everything = false, shop?: string) =>
+    api
+      .get<{ services: Service[] }>(shopPath(`/services${all(everything)}`, shop))
+      .then((r) => r.services),
   create: (input: ServiceInput) =>
-    api.post<{ service: Service }>('/services', input).then((r) => r.service),
+    api.post<{ service: Service }>(shopPath('/services'), input).then((r) => r.service),
   update: (id: string, input: Partial<ServiceInput>) =>
-    api.put<{ service: Service }>(`/services/${id}`, input).then((r) => r.service),
-  remove: (id: string) => api.delete<{ archived: boolean }>(`/services/${id}`),
+    api.put<{ service: Service }>(shopPath(`/services/${id}`), input).then((r) => r.service),
+  remove: (id: string) => api.delete<{ archived: boolean }>(shopPath(`/services/${id}`)),
 };
 
 export const barbersApi = {
-  list: (all = false) =>
-    api.get<{ barbers: Barber[] }>(`/barbers${all ? '?all=true' : ''}`).then((r) => r.barbers),
+  list: (everything = false, shop?: string) =>
+    api
+      .get<{ barbers: Barber[] }>(shopPath(`/barbers${all(everything)}`, shop))
+      .then((r) => r.barbers),
   create: (input: BarberInput) =>
-    api.post<{ barber: Barber }>('/barbers', input).then((r) => r.barber),
+    api.post<{ barber: Barber }>(shopPath('/barbers'), input).then((r) => r.barber),
   update: (id: string, input: Partial<BarberInput>) =>
-    api.put<{ barber: Barber }>(`/barbers/${id}`, input).then((r) => r.barber),
-  remove: (id: string) => api.delete<{ archived: boolean }>(`/barbers/${id}`),
+    api.put<{ barber: Barber }>(shopPath(`/barbers/${id}`), input).then((r) => r.barber),
+  remove: (id: string) => api.delete<{ archived: boolean }>(shopPath(`/barbers/${id}`)),
 };
 
 export const settingsApi = {
-  get: () =>
+  get: (shop?: string) =>
     api
-      .get<{ settings: ShopSettings; paymentsEnabled?: boolean }>('/settings')
+      .get<{ settings: ShopSettings; paymentsEnabled?: boolean }>(shopPath('/settings', shop))
       .then((r) => ({ ...r.settings, paymentsEnabled: r.paymentsEnabled === true })),
   updateDeposit: (depositAmount: number) =>
-    api.put<{ settings: ShopSettings }>('/settings/deposit', { depositAmount }),
-  // false when the shop has not set up an email provider
+    api.put<{ settings: ShopSettings }>(shopPath('/settings/deposit'), { depositAmount }),
+  // false when the platform has not set up an email provider
   emailEnabled: () =>
-    api.get<{ emailEnabled?: boolean }>('/settings').then((r) => r.emailEnabled === true),
+    api.get<{ emailEnabled?: boolean }>('/shops').then((r) => r.emailEnabled === true),
   updateHours: (openingHours: OpeningHours[]) =>
     api
-      .put<{ settings: ShopSettings }>('/settings/hours', { openingHours })
+      .put<{ settings: ShopSettings }>(shopPath('/settings/hours'), { openingHours })
       .then((r) => r.settings),
 };
 
 export const scheduleApi = {
   forDay: (date: string) =>
     api.get<{ date: string; timezone: string; bookings: Booking[] }>(
-      `/bookings/schedule?date=${encodeURIComponent(date)}`,
+      shopPath(`/bookings/schedule?date=${encodeURIComponent(date)}`),
     ),
   setStatus: (id: string, status: Extract<BookingStatus, 'completed' | 'no_show'>) =>
-    api.patch<{ booking: Booking }>(`/bookings/${id}/status`, { status }).then((r) => r.booking),
+    api
+      .patch<{ booking: Booking }>(shopPath(`/bookings/${id}/status`), { status })
+      .then((r) => r.booking),
 };
 
 export const statsApi = {
-  overview: (days: number) => api.get<{ stats: Stats }>(`/stats?days=${days}`).then((r) => r.stats),
+  overview: (days: number) =>
+    api.get<{ stats: Stats }>(shopPath(`/stats?days=${days}`)).then((r) => r.stats),
 };

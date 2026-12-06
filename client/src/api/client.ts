@@ -21,6 +21,14 @@ export class NetworkError extends Error {
   }
 }
 
+// The shop the open screen is about, set by ShopScope from the address (/s/<slug>/...).
+// Booking actions pass the booking's own shop instead, since My bookings shows every shop.
+let currentShop = 'snipslot';
+export const setShop = (slug: string) => {
+  currentShop = slug;
+};
+export const shopPath = (path: string, slug: string = currentShop) => `/shops/${slug}${path}`;
+
 export const UNAUTHORIZED_EVENT = 'snipslot:unauthorized';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

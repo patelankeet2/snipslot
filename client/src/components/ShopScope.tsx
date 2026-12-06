@@ -1,0 +1,25 @@
+import { Outlet, useParams } from 'react-router-dom';
+import { useShops, rememberShop } from '../hooks/useShops';
+import { useAuth } from '../hooks/useAuth';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { setShop } from '../api/client';
+import { Spinner } from './Spinner';
+import NotFoundPage from '../pages/NotFoundPage';
+
+// Everything under /s/:slug is about that one shop. Requests made from here go to it.
+export function ShopScope() {
+  const { slug = '' } = useParams();
+  const { shops, owned, loading } = useShops();
+  const { user } = useAuth();
+  const online = useOnlineStatus();
+
+  // set before the pages below render, so their first request already goes to this shop
+  setShop(slug);
+
+  if (loading) return <Spinner label="Opening the shop" />;
+  const known = [...shops, ...owned].some((s) => s.slug === slug);
+  // offline the list may be missing, so let the saved pages try
+  if (!known && online) return <NotFoundPage />;
+  if (user?.role === 'customer') rememberShop(slug);
+  return <Outlet />;
+}
