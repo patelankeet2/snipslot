@@ -165,13 +165,15 @@ npm run migrate:shops -- --undo --db <database>       # back to one shop
 
 The database name must be typed, and anything that does not end in `_dev` also needs `--live`. Running it again only fills in what is missing.
 
-### Shop rules (branch `multi-shop`)
+### Shop rules
 
 - Everything a shop owns is under `/api/shops/<slug>/...` (services, barbers, settings, slots, bookings, uploads, stats, waitlist). The old addresses without a slug still work and mean the first shop.
 - Being an owner means having a membership of that shop. Owning one shop gives no rights in another: its records answer 404 and its owner screens 403.
 - Every repository query takes the shop as an argument, and a booking is always in the same shop as its barber (checked by the model).
 - Owner notifications, reminder times and dashboard figures are per shop. Only the first shop can take deposits, because one Stripe account must not hold several businesses' money.
 - `tests/integration/shops.test.ts` tries to cross from one shop into another through every owner and customer route.
+- In the app each shop has its own pages: `/s/<slug>/book` and `/s/<slug>/owner/...`. `/shops` lists the shops, and with more than one the app asks where to book and remembers the choice.
+- My bookings shows every shop in one list (`GET /api/me/bookings`), and each booking is changed in its own shop. The old app addresses (`/book`, `/owner/<page>`) forward to the right shop, so notifications and installed apps keep working.
 
 ## Tests
 
