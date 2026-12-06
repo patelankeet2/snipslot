@@ -8,8 +8,11 @@ test('signed out visitors are sent to the login page', async ({ page }) => {
 
 test('customers cannot use owner screens or the owner API', async ({ openAs }) => {
   const page = await openAs('aroha');
-  await page.goto('/owner/services');
+  await page.goto('/s/snipslot/owner/services');
   await expect(page.getByText('No access')).toBeVisible();
+  // the old address takes customers to booking instead
+  await page.goto('/owner/services');
+  await expect(page).toHaveURL(/book/);
 
   const res = await page.request.post('/api/services', {
     data: { name: 'Free Cut', durationMin: 30, price: 0 },

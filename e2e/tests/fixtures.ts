@@ -19,6 +19,8 @@ interface Fixtures {
   shop: Shop;
   // opens the app in a separate browser profile, already signed in
   openAs: (who: 'aroha' | 'tane' | 'owner') => Promise<Page>;
+  // the same with any session token, eg the owner of a second shop
+  openWith: (token: string) => Promise<Page>;
 }
 
 export const test = base.extend<Fixtures>({
@@ -28,9 +30,9 @@ export const test = base.extend<Fixtures>({
     await use(await res.json());
   },
 
-  openAs: async ({ browser, contextOptions, shop }, use) => {
+  openWith: async ({ browser, contextOptions, shop: _reset }, use) => {
     const contexts: BrowserContext[] = [];
-    await use(async (who) => {
+    await use(async (token) => {
       const context = await browser.newContext(contextOptions);
       contexts.push(context);
       // never depend on Google being reachable
@@ -38,7 +40,7 @@ export const test = base.extend<Fixtures>({
       await context.addCookies([
         {
           name: 'snipslot_session',
-          value: shop[who].token,
+          value: token,
           domain: 'localhost',
           path: '/',
           httpOnly: true,
@@ -50,6 +52,10 @@ export const test = base.extend<Fixtures>({
       return page;
     });
     for (const context of contexts) await context.close();
+  },
+
+  openAs: async ({ openWith, shop }, use) => {
+    await use((who) => openWith(shop[who].token));
   },
 });
 
