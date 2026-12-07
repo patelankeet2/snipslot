@@ -16,14 +16,41 @@ test('a customer rates a completed visit and the owner reads it', async ({ openA
   await page.getByRole('button', { name: 'Send review' }).click();
   await expect(page.getByLabel('You gave 5 out of 5')).toBeVisible();
 
-  // other customers see the average, not the words
+  // other customers see the rating and can read the words, with a first name
   const tane = await openAs('tane');
+  await tane.goto('/s/snipslot/book');
+  await tane.getByRole('button', { name: /5\.0 from 1 review/ }).click();
+  const dialog = tane.getByRole('dialog', { name: /Reviews of/ });
+  await expect(dialog.getByText('Best fade in town')).toBeVisible();
+  await expect(dialog.getByText(/^Aroha · /)).toBeVisible();
+  await dialog.getByRole('button', { name: /Close/ }).click();
   await tane.getByRole('button', { name: /Skin Fade/ }).click();
   await expect(tane.getByLabel('Rated 5 out of 5 by 1 customers')).toBeVisible();
-  await expect(tane.getByText('Best fade in town')).toHaveCount(0);
 
   await owner.goto('/owner/dashboard');
   await expect(owner.getByText('Best fade in town')).toBeVisible();
+
+  // the owner answers in public, then hides it
+  await owner.getByRole('link', { name: 'All reviews' }).click();
+  await owner.getByRole('button', { name: 'Reply' }).click();
+  await owner.getByLabel('Your reply').fill('Thanks Aroha, see you next time');
+  await owner.getByRole('button', { name: 'Save reply' }).click();
+  await expect(owner.getByText('Thanks Aroha, see you next time')).toBeVisible();
+
+  await tane.goto('/s/snipslot/book');
+  await tane.getByRole('button', { name: /Read reviews/ }).click();
+  await expect(tane.getByText('Thanks Aroha, see you next time')).toBeVisible();
+
+  await owner.getByRole('button', { name: 'Hide' }).click();
+  await expect(owner.getByText('Hidden', { exact: true })).toBeVisible();
+  await tane.goto('/s/snipslot/book');
+  await expect(tane.getByRole('button', { name: /Read reviews/ })).toHaveCount(0);
+
+  // Aroha changes her mind within the week
+  await page.getByRole('button', { name: 'Edit review' }).click();
+  await page.getByRole('radio', { name: '4 stars, Very good' }).check({ force: true });
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByLabel('You gave 4 out of 5')).toBeVisible();
 });
 
 test('a customer joins the waitlist of a full day and leaves it', async ({ openAs, shop }) => {

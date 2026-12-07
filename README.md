@@ -122,7 +122,10 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 
 ## Reviews and waitlist
 
-- A customer can rate a completed visit once. Other customers see the average per barber; the comment is only for the owner, on the dashboard.
+- A customer can rate a completed visit once, and change or delete the review for 7 days (`PUT` and `DELETE /bookings/:id/review`).
+- When the owner marks a visit completed, the customer is asked once for a review: a push, or an email when no push arrives. The link opens the form straight away.
+- The booking page shows the shop rating and its reviews (`GET /reviews`, first names only), and each barber's reviews. The shop list shows each shop's rating.
+- The owner sees every review on the Reviews page (`GET /reviews/manage`, filter by barber and stars), can reply once in public (`PUT /reviews/:id/reply`) and can hide an abusive review (`PATCH /reviews/:id`). Hidden reviews stay for the owner but are not shown to customers or counted in any average.
 - When a day is fully booked, customers can join its waitlist. If a booking is cancelled or moved, everyone waiting whose service fits the gap is told at once (push, or email when no push arrives) and the first to book gets it. Entries disappear when the day is over.
 
 ## Deposits (Stripe, test mode)
