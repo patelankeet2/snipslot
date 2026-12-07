@@ -5,6 +5,9 @@ import { DateTime } from 'luxon';
 import { createApp } from '../../src/app';
 import { BookingModel } from '../../src/models/Booking';
 import { UserModel } from '../../src/models/User';
+import { ShopModel } from '../../src/models/Shop';
+import { BarberModel } from '../../src/models/Barber';
+import { ServiceModel } from '../../src/models/Service';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createShop, createUser, seedShop } from '../helpers/factory';
 import { FakePayments } from '../helpers/fakePayments';
@@ -29,7 +32,11 @@ control.post('/reset', async (_req, res) => {
   const aroha = await createUser('customer', 'Aroha');
   const tane = await createUser('customer', 'Tane');
   const owner = await createUser('owner', 'Marcus');
-  const person = ({ user, token }: typeof aroha) => ({ id: user.id as string, token });
+  const person = ({ user, token }: typeof aroha) => ({
+    id: user.id as string,
+    email: user.email,
+    token,
+  });
   res.json({
     aroha: person(aroha),
     tane: person(tane),
@@ -88,6 +95,27 @@ control.post('/second-shop', async (_req, res) => {
   const shop = await seedShop('north');
   const owner = await createUser('owner', 'Nina', 'north');
   res.json({ ownerToken: owner.token, fadeId: shop.fade.id, jordanId: shop.jordan.id });
+});
+
+// a booking for this customer at North Cuts in a few days, and then the shop is suspended
+control.post('/suspend-north', async (req, res) => {
+  const shop = await ShopModel.findOne({ slug: 'north' });
+  const barber = await BarberModel.findOne({ shopId: shop!._id });
+  const service = await ServiceModel.findOne({ shopId: shop!._id });
+  const start = DateTime.now()
+    .setZone('Pacific/Auckland')
+    .startOf('day')
+    .plus({ days: 3, hours: 10 });
+  await BookingModel.create({
+    customer: req.body.customerId,
+    barber: barber!._id,
+    service: service!._id,
+    start: start.toJSDate(),
+    end: start.plus({ minutes: 45 }).toJSDate(),
+    priceAtBooking: 45,
+  });
+  await ShopModel.updateOne({ _id: shop!._id }, { status: 'suspended' });
+  res.status(204).end();
 });
 
 // a platform admin: on the admin list (OWNER_EMAILS in the test settings) and owner of the first shop

@@ -4,6 +4,7 @@ const CONTROL = 'http://localhost:4101';
 
 interface Person {
   id: string;
+  email: string;
   token: string;
 }
 
