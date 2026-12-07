@@ -32,6 +32,17 @@ export interface BookingEvents {
 
 export type BookingEventName = keyof BookingEvents;
 
+// What a message needs to know about the shop: where its pages are, its name and its clock
+export interface ShopInfo {
+  slug: string;
+  name: string;
+  timezone: string;
+}
+
+export interface ShopLookup {
+  info(shopId: string): Promise<ShopInfo>;
+}
+
 // the events people get a message about
 export type MessageEventName = Exclude<BookingEventName, 'booking.released'>;
 

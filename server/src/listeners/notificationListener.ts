@@ -1,4 +1,4 @@
-import { bookingEvents } from '../events/bookingEvents';
+import { bookingEvents, type ShopLookup } from '../events/bookingEvents';
 import type { NotificationFactory } from '../notifications/NotificationFactory';
 import type { PushService } from '../services/PushService';
 import type { EmailService } from '../services/EmailService';
@@ -9,6 +9,7 @@ export function registerNotificationListener(
   push: PushService,
   factory: NotificationFactory,
   emails: EmailService,
+  shops: ShopLookup,
 ) {
   // the owner hears about every change a customer makes
   for (const event of ['booking.created', 'booking.rescheduled', 'booking.cancelled'] as const) {
@@ -16,7 +17,8 @@ export function registerNotificationListener(
       event,
       safely(event, async (data) => {
         if (data.actorRole === 'owner') return; // the owner knows, they did it
-        await push.sendToOwners(data.shopId, factory.create(event, data));
+        const shop = await shops.info(data.shopId);
+        await push.sendToOwners(data.shopId, factory.create(event, data, shop));
       }),
     );
   }
@@ -26,11 +28,12 @@ export function registerNotificationListener(
   bookingEvents.on(
     'booking.reminder',
     safely('booking.reminder', async (data) => {
+      const shop = await shops.info(data.shopId);
       const sent = await push
-        .sendToUser(data.customerId, factory.create('booking.reminder', data))
+        .sendToUser(data.customerId, factory.create('booking.reminder', data, shop))
         .then((result) => result.sent)
         .catch(() => 0);
-      if (sent === 0) await emails.notifyCustomer('booking.reminder', data);
+      if (sent === 0) await emails.notifyCustomer('booking.reminder', data, shop);
     }),
   );
 }

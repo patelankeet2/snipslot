@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { BaseRepository } from './BaseRepository';
 import { MembershipModel } from '../models/Membership';
 import { FIRST_SHOP_SLUG, ShopModel, type IShop } from '../models/Shop';
+import type { ShopInfo } from '../events/bookingEvents';
 
 export type ShopSettingsChange = Partial<
   Pick<IShop, 'openingHours' | 'slotStepMin' | 'depositAmount' | 'reminderLeadMin'>
@@ -18,6 +19,19 @@ export class ShopRepository extends BaseRepository<IShop> {
 
   findActive() {
     return this.model.find({ status: 'active' }).sort({ name: 1 });
+  }
+
+  // The bits of a shop that messages use. A booking always has a shop, but if it was
+  // deleted the message still goes out, worded for the first shop.
+  async info(shopId: string): Promise<ShopInfo> {
+    const shop = Types.ObjectId.isValid(shopId)
+      ? await this.model.findById(shopId).select('slug name timezone').lean()
+      : null;
+    return {
+      slug: shop?.slug ?? FIRST_SHOP_SLUG,
+      name: shop?.name ?? 'SnipSlot',
+      timezone: shop?.timezone ?? 'Pacific/Auckland',
+    };
   }
 
   async firstShopId() {

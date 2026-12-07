@@ -19,39 +19,51 @@ const data: BookingEventData = {
   actorRole: 'customer',
 };
 
+const shop = { slug: 'snipslot', name: 'SnipSlot Barbers', timezone: 'Pacific/Auckland' };
+
 describe('EmailFactory', () => {
   const factory = new EmailFactory(APP);
 
   it('confirms a booking in shop time with a calendar file', () => {
-    const email = factory.create('booking.created', data);
+    const email = factory.create('booking.created', data, shop);
     expect(email.subject).toBe('Your booking is confirmed');
-    expect(email.text).toContain('Skin Fade with Jordan, Tuesday 8 January 2030 at 10:00');
+    expect(email.text).toContain(
+      'Skin Fade with Jordan at SnipSlot Barbers, Tuesday 8 January 2030 at 10:00',
+    );
     expect(email.text).toContain(`${APP}/profile`);
     expect(email.attachment?.content).toContain('DTSTART:20300107T210000Z');
+    expect(email.attachment?.content).toContain('LOCATION:SnipSlot Barbers');
+  });
+
+  it('writes the time in the time zone of the shop', () => {
+    const perth = { ...shop, name: 'West Cuts', timezone: 'Australia/Perth' };
+    expect(factory.create('booking.created', data, perth).text).toContain(
+      'at West Cuts, Tuesday 8 January 2030 at 5:00',
+    );
   });
 
   it('says who made the change', () => {
     const byShop = { ...data, actorRole: 'owner' as const };
-    expect(factory.create('booking.cancelled', data).subject).toBe('Your booking is cancelled');
-    expect(factory.create('booking.cancelled', byShop).subject).toBe(
+    expect(factory.create('booking.cancelled', data, shop).subject).toBe('Your booking is cancelled');
+    expect(factory.create('booking.cancelled', byShop, shop).subject).toBe(
       'The shop cancelled your booking',
     );
-    expect(factory.create('booking.rescheduled', byShop).subject).toBe(
+    expect(factory.create('booking.rescheduled', byShop, shop).subject).toBe(
       'The shop moved your booking',
     );
   });
 
   it('only attaches a calendar file when there is an appointment to add', () => {
-    expect(factory.create('booking.rescheduled', data).attachment).toBeDefined();
-    expect(factory.create('booking.cancelled', data).attachment).toBeUndefined();
-    expect(factory.create('booking.reminder', data).attachment).toBeUndefined();
+    expect(factory.create('booking.rescheduled', data, shop).attachment).toBeDefined();
+    expect(factory.create('booking.cancelled', data, shop).attachment).toBeUndefined();
+    expect(factory.create('booking.reminder', data, shop).attachment).toBeUndefined();
   });
 
   it('never puts a name into the page as HTML', () => {
     const { html } = factory.create('booking.created', {
       ...data,
       customerName: '<img src=x onerror=alert(1)>',
-    });
+    }, shop);
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img');
   });
@@ -85,7 +97,7 @@ describe('BrevoEmailSender', () => {
   afterEach(() => vi.unstubAllGlobals());
   const sender = new BrevoEmailSender('secret-key', { email: 'shop@test.nz', name: 'SnipSlot' });
   const message = {
-    ...new EmailFactory(APP).create('booking.created', data),
+    ...new EmailFactory(APP).create('booking.created', data, shop),
     to: { email: 'aroha@test.nz', name: 'Aroha' },
   };
 

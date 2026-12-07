@@ -5,6 +5,9 @@ import { NotificationFactory } from '../../src/notifications/NotificationFactory
 import type { PushService } from '../../src/services/PushService';
 import type { EmailService } from '../../src/services/EmailService';
 
+const shop = { slug: 'north', name: 'North Cuts', timezone: 'Pacific/Auckland' };
+const shops = { info: vi.fn() };
+
 const data: BookingEventData = {
   shopId: 's1',
   bookingId: 'b1',
@@ -30,10 +33,12 @@ describe('notification listener (observer)', () => {
     push.sendToOwners.mockReset().mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
     push.sendToUser.mockReset().mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
     emails.notifyCustomer.mockReset().mockResolvedValue(true);
+    shops.info.mockReset().mockResolvedValue(shop);
     registerNotificationListener(
       push as unknown as PushService,
       new NotificationFactory(),
       emails as unknown as EmailService,
+      shops,
     );
   });
 
@@ -44,8 +49,9 @@ describe('notification listener (observer)', () => {
     await settle();
     expect(push.sendToOwners).toHaveBeenCalledWith(
       's1',
-      expect.objectContaining({ title: 'New booking' }),
+      expect.objectContaining({ title: 'New booking', url: '/s/north/owner/today' }),
     );
+    expect(shops.info).toHaveBeenCalledWith('s1');
   });
 
   it('tells the owner about moves and cancellations too', async () => {
@@ -88,8 +94,8 @@ describe('notification listener (observer)', () => {
     bookingEvents.emit('booking.reminder', data);
     await settle();
     expect(emails.notifyCustomer.mock.calls).toEqual([
-      ['booking.reminder', data],
-      ['booking.reminder', data],
+      ['booking.reminder', data, shop],
+      ['booking.reminder', data, shop],
     ]);
   });
 

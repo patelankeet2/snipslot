@@ -5,6 +5,7 @@ import { bookingEvents } from '../../src/events/bookingEvents';
 import { registerEmailListener } from '../../src/listeners/emailListener';
 import { EmailFactory } from '../../src/notifications/EmailFactory';
 import { UserRepository } from '../../src/repositories/UserRepository';
+import { ShopRepository } from '../../src/repositories/ShopRepository';
 import { EmailService } from '../../src/services/EmailService';
 import type { EmailMessage } from '../../src/services/EmailSender';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
@@ -21,6 +22,7 @@ beforeEach(async () => {
   send.mockReset().mockResolvedValue(undefined);
   registerEmailListener(
     new EmailService(new UserRepository(), new EmailFactory('https://shop.test'), { send }),
+    new ShopRepository(),
   );
 });
 afterEach(() => bookingEvents.removeAllListeners());

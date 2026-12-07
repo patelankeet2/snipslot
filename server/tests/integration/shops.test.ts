@@ -14,7 +14,7 @@ import { registerNotificationListener } from '../../src/listeners/notificationLi
 import { BookingModel } from '../../src/models/Booking';
 import { PushSubscriptionModel } from '../../src/models/PushSubscription';
 import { ShopModel } from '../../src/models/Shop';
-import { emailService } from '../../src/container';
+import { emailService, shopRepository } from '../../src/container';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createUser, FUTURE_TUESDAY, seedShop } from '../helpers/factory';
 import { FakePayments } from '../helpers/fakePayments';
@@ -219,7 +219,7 @@ describe('customers', () => {
 describe('messages and jobs stay within the shop', () => {
   it('tells only the owners of the shop where the booking was made', async () => {
     const { north, mainOwner, northOwner, aroha } = await twoShops();
-    registerNotificationListener(pushService, notificationFactory, emailService);
+    registerNotificationListener(pushService, notificationFactory, emailService, shopRepository);
     const device = (user: { _id: Types.ObjectId }, n: number) => ({
       user: user._id,
       endpoint: `https://fcm.googleapis.com/fcm/send/${n}`,
@@ -233,6 +233,8 @@ describe('messages and jobs stay within the shop', () => {
     expect(sendNotification.mock.calls.map(([sub]) => sub.endpoint)).toEqual([
       'https://fcm.googleapis.com/fcm/send/2',
     ]);
+    // tapping it opens the shop the booking is for, not the owner's first shop
+    expect(JSON.parse(sendNotification.mock.calls[0][1]).url).toBe('/s/north/owner/today');
   });
 
   it('reminds each shop on its own schedule', async () => {

@@ -7,6 +7,7 @@ export interface CalendarEvent {
   start: Date;
   end: Date;
   updatedAt: Date;
+  location?: string; // the shop's name
 }
 
 // 2030-01-07T21:00:00.000Z becomes 20300107T210000Z
@@ -46,6 +47,7 @@ export function buildCalendarFile(event: CalendarEvent, appUrl: string) {
       `DTEND:${utc(event.end)}`,
       `SUMMARY:${text(`${event.serviceName} with ${event.barberName}`)}`,
       `DESCRIPTION:${text(`Change or cancel: ${appUrl}/bookings`)}`,
+      ...(event.location ? [`LOCATION:${text(event.location)}`] : []),
       'STATUS:CONFIRMED',
       'END:VEVENT',
       'END:VCALENDAR',

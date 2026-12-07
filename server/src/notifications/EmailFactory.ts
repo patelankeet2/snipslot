@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import type { BookingEventData, MessageEventName } from '../events/bookingEvents';
+import type { BookingEventData, MessageEventName, ShopInfo } from '../events/bookingEvents';
 import { buildCalendarFile } from '../utils/calendar';
 
 export interface EmailContent {
@@ -35,17 +35,15 @@ function depositNote({ deposit }: BookingEventData) {
 
 // Wording of the emails a customer gets, next to NotificationFactory for pushes
 export class EmailFactory {
-  constructor(
-    private readonly appUrl: string,
-    private readonly timezone = 'Pacific/Auckland',
-  ) {}
+  constructor(private readonly appUrl: string) {}
 
-  create(event: MessageEventName, data: BookingEventData): EmailContent {
+  create(event: MessageEventName, data: BookingEventData, shop: ShopInfo): EmailContent {
+    // in the shop's own time, wherever the customer or the server is
     const at = DateTime.fromJSDate(data.start)
-      .setZone(this.timezone)
+      .setZone(shop.timezone)
       .setLocale('en-NZ')
       .toFormat("cccc d LLLL yyyy 'at' h:mm a");
-    const what = `${data.serviceName} with ${data.barberName}`;
+    const what = `${data.serviceName} with ${data.barberName} at ${shop.name}`;
     const byShop = data.actorRole === 'owner';
 
     switch (event) {
@@ -54,6 +52,7 @@ export class EmailFactory {
           'Your booking is confirmed',
           `${what}, ${at}.${depositNote(data)}`,
           data,
+          shop,
           true,
         );
       case 'booking.rescheduled':
@@ -61,6 +60,7 @@ export class EmailFactory {
           byShop ? 'The shop moved your booking' : 'Your booking has moved',
           `${what} is now ${at}.`,
           data,
+          shop,
           true,
         );
       case 'booking.cancelled':
@@ -68,10 +68,11 @@ export class EmailFactory {
           byShop ? 'The shop cancelled your booking' : 'Your booking is cancelled',
           `${what}, ${at}, is cancelled. Please remove it from your calendar if you added it.${depositNote(data)}`,
           data,
+          shop,
           false,
         );
       case 'booking.reminder':
-        return this.build('See you soon', `Reminder: ${what}, ${at}.`, data, false);
+        return this.build('See you soon', `Reminder: ${what}, ${at}.`, data, shop, false);
     }
   }
 
@@ -88,6 +89,7 @@ export class EmailFactory {
     subject: string,
     message: string,
     data: BookingEventData,
+    shop: ShopInfo,
     withCalendar: boolean,
   ): EmailContent {
     return {
@@ -96,7 +98,7 @@ export class EmailFactory {
         path: '/bookings',
       }),
       ...(withCalendar && {
-        attachment: { name: 'snipslot-booking.ics', content: buildCalendarFile(data, this.appUrl) },
+        attachment: { name: 'snipslot-booking.ics', content: buildCalendarFile({ ...data, location: shop.name }, this.appUrl) },
       }),
     };
   }

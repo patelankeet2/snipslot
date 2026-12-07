@@ -1,4 +1,4 @@
-import type { BookingEventData, MessageEventName } from '../events/bookingEvents';
+import type { BookingEventData, MessageEventName, ShopInfo } from '../events/bookingEvents';
 import type { EmailContent, EmailFactory } from '../notifications/EmailFactory';
 import type { UserRepository } from '../repositories/UserRepository';
 import type { EmailSender } from './EmailSender';
@@ -16,8 +16,8 @@ export class EmailService {
     return this.sender !== null;
   }
 
-  notifyCustomer(event: MessageEventName, data: BookingEventData) {
-    return this.send(data.customerId, () => this.factory.create(event, data));
+  notifyCustomer(event: MessageEventName, data: BookingEventData, shop: ShopInfo) {
+    return this.send(data.customerId, () => this.factory.create(event, data, shop));
   }
 
   // Returns false when there was nothing to send
