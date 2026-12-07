@@ -25,6 +25,8 @@ export interface ShopReview {
   service: string;
   customer: string;
   hidden?: boolean;
+  // the owner only: an older comment that customers do not see
+  commentPrivate?: boolean;
 }
 
 export interface User {

@@ -32,6 +32,9 @@ export function ReviewList({
             {r.service} with {r.barber.name}
           </p>
           {r.comment && <p className="review-text">{r.comment}</p>}
+          {r.comment && r.commentPrivate && (
+            <p className="muted small">Only you can see this comment. Customers see the stars.</p>
+          )}
           {r.reply && (
             <p className="review-reply">
               <strong>Reply from the shop:</strong> {r.reply.text}

@@ -16,6 +16,11 @@ const review = (change: Partial<ShopReview> = {}): ShopReview => ({
 });
 
 describe('ReviewList', () => {
+  it('tells the owner which comments customers cannot see', () => {
+    render(<ReviewList reviews={[review({ commentPrivate: true })]} />);
+    expect(screen.getByText(/Only you can see this comment/)).toBeInTheDocument();
+  });
+
   it('shows the stars, who, what and the shop reply', () => {
     render(
       <ReviewList
@@ -38,6 +43,7 @@ describe('ReviewList', () => {
       />,
     );
     expect(screen.getByText('Hidden')).toBeInTheDocument();
+    expect(screen.queryByText(/Only you can see/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show again' })).toBeInTheDocument();
   });
 });
