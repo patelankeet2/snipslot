@@ -16,6 +16,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "e2e:server": "tsx tests/e2e/server.ts",
     "migrate:shops": "tsx src/scripts/migrateShops.ts",
+    "migrate:old-comments": "tsx src/scripts/privateOldComments.ts",
     "seed": "tsx src/scripts/seed.ts",
     "test": "vitest run",
     "test:watch": "vitest",

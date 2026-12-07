@@ -13,6 +13,7 @@ import {
 import { bookingEvents } from '../../src/events/bookingEvents';
 import { toEventData } from '../../src/events/toEventData';
 import { registerReviewRequestListener } from '../../src/listeners/reviewRequestListener';
+import { countReviews, keepOldCommentsPrivate } from '../../src/migrations/reviews';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createUser, seedShop } from '../helpers/factory';
 
@@ -323,5 +324,37 @@ describe('asking for a review', () => {
     bookingEvents.emit('booking.completed', toEventData(done!, 'owner'));
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('comments left before reviews were public', () => {
+  it('stay for the shop only, while the stars still count', async () => {
+    const { aroha, visit } = await setup();
+    const [old, fresh] = [await visit('completed', 2), await visit('completed', 4)];
+    await review(old.id, aroha.auth, { rating: 3, comment: 'Said in confidence' });
+    await review(fresh.id, aroha.auth, { rating: 5, comment: 'Happy to share' });
+    await BookingModel.updateOne(
+      { _id: old.id },
+      { 'review.createdAt': new Date('2026-12-01T00:00:00Z') },
+    );
+
+    const cutoff = new Date('2026-12-07T03:30:28Z');
+    expect(await countReviews(cutoff)).toEqual({ reviews: 2, withComment: 2, toMakePrivate: 1 });
+    expect(await keepOldCommentsPrivate(cutoff)).toBe(1);
+    // running it again changes nothing
+    expect(await keepOldCommentsPrivate(cutoff)).toBe(0);
+
+    const other = await createUser('customer');
+    const seen = await request(app).get('/api/reviews').set(other.auth);
+    expect(seen.body.summary).toEqual({ average: 4, count: 2 });
+    expect(JSON.stringify(seen.body)).not.toContain('Said in confidence');
+    expect(JSON.stringify(seen.body)).toContain('Happy to share');
+
+    const owner = await createUser('owner');
+    const mine = await request(app).get('/api/reviews/manage').set(owner.auth);
+    expect(mine.body.reviews.find((r: { id: string }) => r.id === old.id)).toMatchObject({
+      comment: 'Said in confidence',
+      commentPrivate: true,
+    });
   });
 });

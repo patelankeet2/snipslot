@@ -32,6 +32,8 @@ export interface IReview {
   // hidden by the owner: kept, but not shown to other customers or counted in averages
   hidden?: boolean;
   reply?: { text: string; createdAt: Date };
+  // left when the form said only the shop would read the comment, so it stays that way
+  commentPrivate?: boolean;
 }
 
 export interface IBooking {
@@ -102,6 +104,7 @@ const bookingSchema = new Schema<IBooking>(
           createdAt: { type: Date, required: true },
           updatedAt: { type: Date },
           hidden: { type: Boolean, default: false },
+          commentPrivate: { type: Boolean },
           reply: {
             type: new Schema(
               {

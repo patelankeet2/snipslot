@@ -101,14 +101,18 @@ export class ReviewService {
     return {
       id: b.id,
       rating: review.rating,
-      comment: review.comment,
+      // a private comment is only for the shop; others still see the stars
+      comment: forOwner || !review.commentPrivate ? review.comment : undefined,
       createdAt: review.createdAt,
       edited: Boolean(review.updatedAt),
       reply: review.reply,
       barber: { id: String(barber?._id ?? barber), name: barber?.name },
       service: service?.name,
       customer: forOwner ? customer?.name : firstName(customer?.name),
-      ...(forOwner && { hidden: Boolean(review.hidden) }),
+      ...(forOwner && {
+        hidden: Boolean(review.hidden),
+        commentPrivate: Boolean(review.commentPrivate),
+      }),
     };
   }
 }
