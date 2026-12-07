@@ -264,7 +264,8 @@ export class BookingService {
       if (result === 'released') return this.withDetails(booking);
     }
 
-    const outcome = this.deposits.outcomeOfCancel(booking, actor.owner);
+    // a closed shop is not the customer's fault, so the deposit always comes back
+    const outcome = this.deposits.outcomeOfCancel(booking, actor.owner || shop.status !== 'active');
     const cancelled = this.assertStillBooked(
       await this.bookings.updateIfBooked(
         id,

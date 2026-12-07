@@ -33,6 +33,13 @@ describe('deposits', () => {
     expect(refundNote({ start: inHours(25) }, NOW)).toBe('');
   });
 
+  it('promise a refund at a suspended shop, however late', () => {
+    const closed = { status: 'suspended' };
+    expect(refundNote({ payment: paid(), start: inHours(1), shop: closed }, NOW)).toContain(
+      'will be refunded',
+    );
+  });
+
   it('describe every state', () => {
     expect(depositText({ payment: paid() })).toBe('$10.00 deposit paid');
     expect(depositText({ payment: paid({ status: 'refunded' }) })).toContain('refunded');

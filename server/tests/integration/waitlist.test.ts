@@ -7,6 +7,7 @@ import { bookingEvents } from '../../src/events/bookingEvents';
 import { registerWaitlistListener } from '../../src/listeners/waitlistListener';
 import { BookingModel } from '../../src/models/Booking';
 import { WaitlistModel } from '../../src/models/WaitlistEntry';
+import { ShopModel } from '../../src/models/Shop';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createUser, seedShop } from '../helpers/factory';
 
@@ -112,6 +113,18 @@ describe('when a time frees up', () => {
       title: 'A time has opened up',
       url: '/s/snipslot/book',
     });
+  });
+
+  it('says nothing when the shop has been suspended', async () => {
+    const shop = await fullDay();
+    await join(shop, shop.aroha.auth);
+    await ShopModel.updateOne({ slug: 'snipslot' }, { status: 'suspended' });
+    const res = await request(app)
+      .delete(`/api/shops/snipslot/bookings/${shop.morning.id}`)
+      .set(shop.tane.auth);
+    expect(res.status).toBe(200);
+    await settle();
+    expect(sendToUser).not.toHaveBeenCalled();
   });
 
   it('says nothing when the gap is too short for the service', async () => {

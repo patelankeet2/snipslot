@@ -344,6 +344,45 @@ describe('cancelling a paid booking', () => {
     expect((await cancel(id, s.aroha.auth)).body.booking.payment.status).toBe('kept');
   });
 
+  it('refunds in full, once, when the shop has been suspended', async () => {
+    const s = await setup();
+    const id = await paidBooking(s);
+    await startsIn(id, 2); // far too late for a refund at an open shop
+    await ShopModel.updateOne({ slug: 'snipslot' }, { status: 'suspended' });
+    const path = `/api/shops/snipslot/bookings/${id}`;
+
+    // the customer can still see it, but not move it or book anything new
+    expect((await request(app).get(path).set(s.aroha.auth)).status).toBe(200);
+    const moved = await request(app)
+      .put(path)
+      .set(s.aroha.auth)
+      .send({ start: at(14).toISOString() });
+    expect(moved.status).toBe(404);
+    expect((await s.book(s.aroha.auth, 15)).status).toBe(404);
+
+    const results = await Promise.all([
+      request(app).delete(path).set(s.aroha.auth),
+      request(app).delete(path).set(s.aroha.auth),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await load(id)).payment!.status).toBe('refunded');
+    expect(pay.refunds).toEqual([`pi_cs_1:${id}`]);
+  });
+
+  it('keeps a suspended shop out of reach for people who did not book there', async () => {
+    const s = await setup();
+    const id = await paidBooking(s);
+    await ShopModel.updateOne({ slug: 'snipslot' }, { status: 'suspended' });
+    const stranger = await createUser('customer', 'Stranger');
+    const path = `/api/shops/snipslot/bookings/${id}`;
+    // not theirs, the same answer as at an open shop
+    expect((await request(app).delete(path).set(stranger.auth)).status).toBe(403);
+    expect((await request(app).get('/api/shops/snipslot/services').set(s.aroha.auth)).status).toBe(
+      404,
+    );
+    expect((await load(id)).status).toBe('booked');
+  });
+
   it('refunds once when the button is pressed twice', async () => {
     const s = await setup();
     const id = await paidBooking(s);

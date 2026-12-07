@@ -73,7 +73,8 @@ export class WaitlistService {
     now = new Date(),
   ) {
     const shop = await this.shops.findById(shopId);
-    if (!shop || start <= now) return 0;
+    // nobody can book at a closed shop, so there is nothing to tell them
+    if (!shop || shop.status !== 'active' || start <= now) return 0;
     const date = this.dayOf(start, shop);
     const waiting = await this.waitlist.findWaiting(barberId, date);
     let told = 0;

@@ -33,10 +33,15 @@ export function depositText({ payment }: Pick<Booking, 'payment'>) {
 }
 
 // What a customer should know before cancelling
-export function refundNote(booking: Pick<Booking, 'payment' | 'start'>, now = Date.now()) {
+export function refundNote(
+  booking: Pick<Booking, 'payment' | 'start'> & { shop?: { status?: string } },
+  now = Date.now(),
+) {
   const { payment } = booking;
   if (payment?.status !== 'paid') return '';
   const amount = formatPrice(payment.amount);
+  // a closed shop is not the customer's fault, so it always comes back
+  if (booking.shop?.status === 'suspended') return ` Your ${amount} deposit will be refunded.`;
   return Date.parse(booking.start) - now >= 24 * HOUR && !payment.movedLate
     ? ` Your ${amount} deposit will be refunded.`
     : ` Your ${amount} deposit will not be refunded, because there is less than 24 hours notice.`;

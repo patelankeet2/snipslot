@@ -38,6 +38,8 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
 
 // bookings from several shops are listed together, each in its own shop's time
 const zoneOf = (b: MyBooking) => b.shop?.timezone;
+// a suspended shop: its customers can still cancel, nothing else
+const closed = (b: MyBooking) => b.shop?.status === 'suspended';
 
 export default function MyBookingsPage() {
   const [tab, setTab] = useState<Tab>('upcoming');
@@ -219,6 +221,12 @@ export default function MyBookingsPage() {
                 </p>
                 {depositText(b) && <p className="muted small">{depositText(b)}</p>}
                 {b.notes && <p className="booking-notes">“{b.notes}”</p>}
+                {closed(b) && b.status === 'booked' && (
+                  <p className="notice small" role="status">
+                    This shop is closed for now. You can still cancel, and any deposit is refunded
+                    in full.
+                  </p>
+                )}
                 {pendingFor.has(b.id) && (
                   <p className="pending-note">
                     <Icon name="clock" size={14} /> Waiting to sync:{' '}
@@ -227,7 +235,7 @@ export default function MyBookingsPage() {
                 )}
               </div>
 
-              {b.status === 'completed' && (
+              {b.status === 'completed' && !closed(b) && (
                 <div className="item-actions">
                   {b.review ? (
                     <span className="rating" aria-label={`You gave ${b.review.rating} out of 5`}>
@@ -247,7 +255,7 @@ export default function MyBookingsPage() {
 
               {tab === 'upcoming' && b.status === 'booked' && !pendingFor.has(b.id) && (
                 <div className="item-actions">
-                  {b.payment?.status === 'pending' ? (
+                  {closed(b) ? null : b.payment?.status === 'pending' ? (
                     b.payment.checkoutUrl && (
                       <a className="btn btn-primary btn-sm" href={b.payment.checkoutUrl}>
                         Pay deposit

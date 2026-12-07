@@ -43,7 +43,7 @@ export class WaitlistRepository extends BaseRepository<IWaitlistEntry> {
     return this.model
       .find({ customer: id(customerId), expiresAt: { $gt: new Date() } })
       .sort({ date: 1 })
-      .populate('shopId', 'slug name timezone')
+      .populate('shopId', 'slug name timezone status')
       .populate('barber', 'name')
       .populate('service', 'name');
   }

@@ -80,7 +80,7 @@ export interface Booking {
 
 export interface WaitlistEntry {
   id: string;
-  shop?: Pick<ShopSummary, 'slug' | 'name' | 'timezone'>;
+  shop?: Pick<ShopSummary, 'slug' | 'name' | 'timezone' | 'status'>;
   date: string;
   barber: Pick<Barber, 'id' | 'name'>;
   service: Pick<Service, 'id' | 'name'>;
@@ -140,5 +140,5 @@ export interface Stats {
 
 // a customer's own booking: the customer field is left out because it is always them
 export type MyBooking = Omit<Booking, 'customer'> & {
-  shop?: Pick<ShopSummary, 'slug' | 'name' | 'timezone'>;
+  shop?: Pick<ShopSummary, 'slug' | 'name' | 'timezone' | 'status'>;
 };

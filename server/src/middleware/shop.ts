@@ -10,8 +10,13 @@ export const loadShop: RequestHandler = async (req, _res, next) => {
   const shop = await shopRepository.findBySlug(slug);
   const owner = shop ? await shopRepository.isOwner(shop.id, req.user!.id) : false;
 
-  // a shop that is not open yet is only there for its own owners
-  if (!shop || (shop.status !== 'active' && !owner)) {
+  // a shop that is not open is only there for its own owners, except that customers
+  // of a suspended shop can still look at and cancel what they booked there
+  const closedButTheirs =
+    shop?.status === 'suspended' &&
+    req.baseUrl.endsWith('/bookings') &&
+    (req.method === 'GET' || req.method === 'DELETE');
+  if (!shop || (shop.status !== 'active' && !owner && !closedButTheirs)) {
     return next(AppError.notFound('Shop not found'));
   }
   req.shop = shop;
