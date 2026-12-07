@@ -81,7 +81,7 @@ All routes are under `/api`. Signed in requests use the `snipslot_session` httpO
 | GET | `/barbers`, `/barbers/:id` | signed in |
 | POST, PUT, DELETE | `/barbers`, `/barbers/:id` | owner |
 | GET | `/settings` | signed in |
-| PUT | `/settings/hours` | owner |
+| PUT | `/settings/hours`, `/settings/deposit`, `/settings/timezone` | owner |
 | GET | `/bookings/schedule?date=YYYY-MM-DD` | owner |
 | PATCH | `/bookings/:id/status` | owner |
 
@@ -152,7 +152,7 @@ The owner can add a photo to each service and barber. The file goes to `POST /ap
 
 Only URLs from our own bucket are accepted when saving, and the old file is deleted from S3 when a photo is replaced or its service or barber is removed. The bucket blocks public access except for reading the `public/` folder, and the server uses an IAM user that can only put and delete objects in that folder. Without the S3 settings in `.env` the app still works and uploads answer 503.
 
-## Moving to several shops (in progress)
+## Several shops
 
 `Shop` and `Membership` exist and every service, barber, booking and waitlist entry can carry a `shopId`. The app works the same with or without it. To move the data:
 
@@ -176,6 +176,10 @@ The database name must be typed, and anything that does not end in `_dev` also n
 - Anyone signed in can ask to open a shop from the Shops page (`POST /api/shops`). It starts as `pending`: its owner can set it up, customers cannot see it. One waiting request per person, at most 3 shops each.
 - Platform admins are the people in `OWNER_EMAILS`. They approve or suspend shops on the Admin page (`/api/admin/shops`), and the owner is told by push, or by email when no push arrives. The first shop can never be closed.
 - My bookings shows every shop in one list (`GET /api/me/bookings`), and each booking is changed in its own shop. The old app addresses (`/book`, `/owner/<page>`) forward to the right shop, so notifications and installed apps keep working.
+- Owner notifications open the shop the booking is for (`/s/<slug>/owner/today`), and customer emails and reminders name the shop.
+- Each shop picks its time zone on the Barbers page (`PUT /settings/timezone`, New Zealand and Australian zones). Opening hours, slots, messages and the app all use the shop's clock, and My bookings shows each booking in its own shop's time.
+- Admins add an owner by email (the person must have signed in once) or remove one (`POST` and `DELETE /api/admin/shops/<slug>/owners`). A shop always keeps at least one owner, and admins always run the first shop. Someone who no longer runs any shop becomes a customer again.
+- Customers of a suspended shop still see their bookings there and can cancel them, with any deposit refunded in full. They cannot book, move or review, and nobody on its waitlist is told about freed times.
 
 ## Tests
 
