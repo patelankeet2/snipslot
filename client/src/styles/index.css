@@ -2489,6 +2489,33 @@ svg {
   gap: 8px;
 }
 
+.owner-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.owner-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.add-owner {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.add-owner input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
 .admin-status-pending {
   background: var(--warn-50);
   color: var(--warn);

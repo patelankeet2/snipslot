@@ -69,7 +69,10 @@ export class ShopRepository extends BaseRepository<IShop> {
   async listWithOwners() {
     const shops = await this.model.find().sort({ status: 1, createdAt: -1 });
     const members = await MembershipModel.find({ shopId: { $in: shops.map((s) => s._id) } })
-      .populate<{ user: { name: string; email: string } }>('user', 'name email')
+      .populate<{ user: { _id: Types.ObjectId; name: string; email: string } }>(
+        'user',
+        'name email',
+      )
       .lean();
     return shops.map((shop) => ({
       slug: shop.slug,
@@ -78,12 +81,17 @@ export class ShopRepository extends BaseRepository<IShop> {
       createdAt: shop.createdAt,
       owners: members
         .filter((m) => m.shopId.equals(shop._id) && m.user)
-        .map((m) => ({ name: m.user.name, email: m.user.email })),
+        .map((m) => ({ id: String(m.user._id), name: m.user.name, email: m.user.email })),
     }));
   }
 
   countShopsOwnedBy(userId: Types.ObjectId | string) {
     return MembershipModel.countDocuments({ user: userId });
+  }
+
+  async removeOwner(shopId: Types.ObjectId, userId: string) {
+    const { deletedCount } = await MembershipModel.deleteOne({ shopId, user: userId });
+    return deletedCount > 0;
   }
 
   addOwner(shopId: Types.ObjectId, userId: Types.ObjectId) {

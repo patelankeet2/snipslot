@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SHOP_STATUSES } from '../models/Shop';
+import { objectId } from './common.schemas';
 
 // addresses the app itself uses, so a shop could never be mistaken for one of its pages
 const RESERVED = ['admin', 'api', 'app', 'shops', 'new', 'login', 'owner', 'book', 'bookings'];
@@ -21,3 +22,9 @@ export const shopRequestSchema = z.object({
 export const shopStatusSchema = z.object({ status: z.enum(SHOP_STATUSES) });
 
 export const slugParamSchema = z.object({ slug: z.string().max(40) });
+
+export const ownerParamSchema = slugParamSchema.extend({ userId: objectId });
+
+export const addOwnerSchema = z.object({
+  email: z.email('Enter an email address').trim().toLowerCase().max(254),
+});

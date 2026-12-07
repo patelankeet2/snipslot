@@ -173,3 +173,88 @@ describe('admins', () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('admins manage who runs a shop', () => {
+  const addOwner = (auth: Auth, slug: string, email: string) =>
+    request(app).post(`/api/admin/shops/${slug}/owners`).set(auth).send({ email });
+  const removeOwner = (auth: Auth, slug: string, userId: string) =>
+    request(app).delete(`/api/admin/shops/${slug}/owners/${userId}`).set(auth);
+  const services = (auth: Auth, slug: string) =>
+    request(app)
+      .post(`/api/shops/${slug}/services`)
+      .set(auth)
+      .send({ name: 'Buzz', durationMin: 15, price: 15 });
+
+  it('add someone who has signed in, who can then run the shop', async () => {
+    await seedShop();
+    const boss = await admin();
+    const north = await createUser('owner', 'North Owner', 'north');
+    const tama = await createUser('customer', 'Tama');
+    expect((await services(tama.auth, 'north')).status).toBe(403);
+
+    const res = await addOwner(boss.auth, 'north', tama.user.email.toUpperCase());
+    expect(res.status).toBe(201);
+    const row = res.body.shops.find((s: { slug: string }) => s.slug === 'north');
+    expect(row.owners.map((o: { id: string }) => o.id).sort()).toEqual(
+      [north.user.id, tama.user.id].sort(),
+    );
+    expect((await UserModel.findById(tama.user._id))!.role).toBe('owner');
+    expect((await services(tama.auth, 'north')).status).toBe(201);
+
+    expect((await addOwner(boss.auth, 'north', tama.user.email)).status).toBe(409);
+    expect((await addOwner(boss.auth, 'north', 'nobody@test.nz')).status).toBe(404);
+    expect((await addOwner(boss.auth, 'nowhere', tama.user.email)).status).toBe(404);
+    expect((await addOwner(boss.auth, 'north', 'not an email')).status).toBe(400);
+  });
+
+  it('remove an owner, who loses the shop at once and books like a customer again', async () => {
+    await seedShop();
+    const boss = await admin();
+    await createUser('owner', 'North Owner', 'north');
+    const tama = await createUser('owner', 'Tama', 'north');
+
+    const res = await removeOwner(boss.auth, 'north', tama.user.id);
+    expect(res.status).toBe(200);
+    expect(await MembershipModel.countDocuments({ user: tama.user._id })).toBe(0);
+    expect((await UserModel.findById(tama.user._id))!.role).toBe('customer');
+    // the old session still says owner, but the shop check looks at who runs it now
+    expect((await services(tama.auth, 'north')).status).toBe(403);
+    expect((await removeOwner(boss.auth, 'north', tama.user.id)).status).toBe(404);
+  });
+
+  it('keep someone an owner while they still run another shop', async () => {
+    await seedShop();
+    const boss = await admin();
+    const tama = await createUser('owner', 'Tama', 'north');
+    await createUser('owner', 'Other', 'north');
+    await MembershipModel.create({
+      user: tama.user._id,
+      shopId: (await ShopModel.findOne({ slug: 'snipslot' }))!._id,
+    });
+    expect((await removeOwner(boss.auth, 'north', tama.user.id)).status).toBe(200);
+    expect((await UserModel.findById(tama.user._id))!.role).toBe('owner');
+  });
+
+  it('never leave a shop without an owner, or take the first shop from an admin', async () => {
+    await seedShop();
+    const boss = await admin();
+    const north = await createUser('owner', 'North Owner', 'north');
+    expect((await removeOwner(boss.auth, 'north', north.user.id)).status).toBe(409);
+
+    await createUser('owner', 'Second', 'snipslot');
+    const res = await removeOwner(boss.auth, 'snipslot', boss.user.id);
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toBe('Admins always run the first shop');
+  });
+
+  it('is only for admins', async () => {
+    await seedShop();
+    const owner = await createUser('owner', 'Shop Owner');
+    const tama = await createUser('customer', 'Tama');
+    const other = await createUser('owner', 'Other', 'snipslot');
+    expect((await addOwner(owner.auth, 'snipslot', tama.user.email)).status).toBe(403);
+    expect((await removeOwner(owner.auth, 'snipslot', other.user.id)).status).toBe(403);
+    expect((await removeOwner(owner.auth, 'snipslot', 'not-an-id')).status).toBe(403);
+    expect(await MembershipModel.countDocuments({ user: tama.user._id })).toBe(0);
+  });
+});

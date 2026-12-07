@@ -9,7 +9,7 @@ export interface ShopDirectory {
 }
 
 export interface AdminShop extends ShopSummary {
-  owners: { name: string; email: string }[];
+  owners: { id: string; name: string; email: string }[];
 }
 
 export const shopsApi = {
@@ -22,4 +22,11 @@ export const adminApi = {
   shops: () => api.get<{ shops: AdminShop[] }>('/admin/shops').then((r) => r.shops),
   setStatus: (slug: string, status: ShopSummary['status']) =>
     api.patch<{ shop: ShopSummary }>(`/admin/shops/${slug}`, { status }),
+  // both answer with the updated list of every shop
+  addOwner: (slug: string, email: string) =>
+    api.post<{ shops: AdminShop[] }>(`/admin/shops/${slug}/owners`, { email }).then((r) => r.shops),
+  removeOwner: (slug: string, userId: string) =>
+    api
+      .delete<{ shops: AdminShop[] }>(`/admin/shops/${slug}/owners/${userId}`)
+      .then((r) => r.shops),
 };
