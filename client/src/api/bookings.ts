@@ -68,6 +68,20 @@ export const bookingsApi = {
       })
       .then((r) => r.booking),
 
+  // the customer changes or removes their review, for 7 days after leaving it
+  editReview: (b: MyBooking, rating: number, comment: string) =>
+    api
+      .put<{ booking: MyBooking }>(shopPath(`/bookings/${b.id}/review`, b.shop?.slug), {
+        rating,
+        ...(comment && { comment }),
+      })
+      .then((r) => r.booking),
+
+  deleteReview: (b: MyBooking) =>
+    api
+      .delete<{ booking: MyBooking }>(shopPath(`/bookings/${b.id}/review`, b.shop?.slug))
+      .then((r) => r.booking),
+
   // Upcoming bookings are copied into IndexedDB so the list still opens offline
   async mine(scope: 'upcoming' | 'past'): Promise<MyBooking[]> {
     try {

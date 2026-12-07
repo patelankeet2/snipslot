@@ -54,7 +54,11 @@ export default function ShopsPage() {
               <Link className="choice" to={`/s/${shop.slug}/book`}>
                 <span className="choice-main">
                   <strong>{shop.name}</strong>
-                  <span className="muted small">Book a cut</span>
+                  <span className="muted small">
+                    {shop.rating
+                      ? `★ ${shop.rating.average.toFixed(1)} (${shop.rating.count}) · Book a cut`
+                      : 'Book a cut'}
+                  </span>
                 </span>
                 <Icon name="chevronRight" className="choice-arrow" />
               </Link>

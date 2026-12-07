@@ -18,6 +18,7 @@ import SchedulePage from './pages/owner/SchedulePage';
 import DashboardPage from './pages/owner/DashboardPage';
 import ServicesPage from './pages/owner/ServicesPage';
 import BarbersPage from './pages/owner/BarbersPage';
+import ReviewsPage from './pages/owner/ReviewsPage';
 
 export default function App() {
   return (
@@ -55,6 +56,7 @@ export default function App() {
                     <Route path="dashboard" element={<DashboardPage />} />
                     <Route path="services" element={<ServicesPage />} />
                     <Route path="barbers" element={<BarbersPage />} />
+                    <Route path="reviews" element={<ReviewsPage />} />
                   </Route>
                 </Route>
 

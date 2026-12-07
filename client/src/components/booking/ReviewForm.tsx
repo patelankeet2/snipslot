@@ -8,12 +8,15 @@ interface Props {
   booking: MyBooking;
   onSubmit: (rating: number, comment: string) => Promise<void>;
   onCancel: () => void;
+  // given when the customer is changing a review they already left
+  onDelete?: () => Promise<void>;
 }
 
 // Stars are real radio buttons, so they work with a keyboard and a screen reader
-export function ReviewForm({ booking, onSubmit, onCancel }: Props) {
-  const [rating, setRating] = useState(0);
-  const [comment, setComment] = useState('');
+export function ReviewForm({ booking, onSubmit, onCancel, onDelete }: Props) {
+  const editing = Boolean(booking.review);
+  const [rating, setRating] = useState(booking.review?.rating ?? 0);
+  const [comment, setComment] = useState(booking.review?.comment ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,6 +30,18 @@ export function ReviewForm({ booking, onSubmit, onCancel }: Props) {
     } catch (err) {
       setError(errorMessage(err));
     } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!onDelete) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onDelete();
+    } catch (err) {
+      setError(errorMessage(err));
       setSaving(false);
     }
   };
@@ -63,7 +78,8 @@ export function ReviewForm({ booking, onSubmit, onCancel }: Props) {
           aria-describedby="review-hint"
         />
         <p className="field-hint" id="review-hint">
-          Only the shop sees your comment. Other customers see the average rating.
+          Other customers see your stars and comment with your first name. You can change or delete
+          your review for 7 days.
         </p>
       </div>
 
@@ -74,11 +90,16 @@ export function ReviewForm({ booking, onSubmit, onCancel }: Props) {
       )}
 
       <div className="form-actions">
+        {onDelete && (
+          <button type="button" className="btn btn-danger" onClick={remove} disabled={saving}>
+            Delete review
+          </button>
+        )}
         <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={saving}>
           Not now
         </button>
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Sending...' : 'Send review'}
+          {saving ? 'Sending...' : editing ? 'Save changes' : 'Send review'}
         </button>
       </div>
     </form>

@@ -8,6 +8,8 @@ import { Icon } from '../../components/Icon';
 import { PersonPhoto } from '../../components/PersonPhoto';
 import { DateStrip } from '../../components/booking/DateStrip';
 import { SlotGrid } from '../../components/booking/SlotGrid';
+import { ReviewsPanel } from '../../components/booking/ReviewsPanel';
+import { Modal } from '../../components/Modal';
 import { barbersApi, servicesApi, settingsApi } from '../../api/catalog';
 import { bookingsApi, type MyBooking, type Slot } from '../../api/bookings';
 import { ApiError, errorMessage } from '../../api/client';
@@ -27,7 +29,7 @@ import type { Barber, Service } from '../../types';
 const STEPS = ['Service', 'Barber', 'Time', 'Confirm'];
 
 export default function BookPage() {
-  const { several, nameOf } = useShops();
+  const { several, nameOf, shops } = useShops();
   const { slug } = useParams();
   // everything the flow needs, loaded once
   const catalog = useLoader(() =>
@@ -44,6 +46,9 @@ export default function BookPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<MyBooking | null>(null);
+  // the reviews being read: the whole shop, or one barber
+  const [reading, setReading] = useState<{ title: string; barberId?: string } | null>(null);
+  const shopRating = shops.find((s) => s.slug === slug)?.rating;
 
   if (catalog.loading && !catalog.data) return <Spinner label="Loading the menu" />;
   if (catalog.error && !catalog.data) return <p className="notice">{catalog.error}</p>;
@@ -159,6 +164,17 @@ export default function BookPage() {
         }
       />
 
+      {shopRating && (
+        <button
+          type="button"
+          className="review-summary-button"
+          onClick={() => setReading({ title: `Reviews of ${nameOf(slug)}` })}
+        >
+          <span aria-hidden="true">★</span> {shopRating.average.toFixed(1)} from {shopRating.count}{' '}
+          {shopRating.count === 1 ? 'review' : 'reviews'} · Read reviews
+        </button>
+      )}
+
       <ol className="stepper" aria-label="Booking steps">
         {STEPS.map((label, i) => (
           <li
@@ -229,6 +245,15 @@ export default function BookPage() {
                 </span>
                 <Icon name="chevronRight" className="choice-arrow" />
               </button>
+              {b.rating && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm choice-extra"
+                  onClick={() => setReading({ title: `Reviews of ${b.name}`, barberId: b.id })}
+                >
+                  Read reviews of {b.name}
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -353,6 +378,9 @@ export default function BookPage() {
           </div>
         </div>
       )}
+      <Modal open={reading !== null} title={reading?.title ?? ''} onClose={() => setReading(null)}>
+        {reading && <ReviewsPanel barberId={reading.barberId} />}
+      </Modal>
     </section>
   );
 }

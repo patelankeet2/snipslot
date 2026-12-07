@@ -5,6 +5,26 @@ export interface ShopSummary {
   name: string;
   status: 'pending' | 'active' | 'suspended';
   timezone?: string;
+  rating?: Rating | null;
+}
+
+export interface Rating {
+  average: number;
+  count: number;
+}
+
+// a review as other customers see it; the owner also gets hidden and the full name
+export interface ShopReview {
+  id: string;
+  rating: number;
+  comment?: string;
+  createdAt: string;
+  edited: boolean;
+  reply?: { text: string; createdAt: string };
+  barber: { id: string; name: string };
+  service: string;
+  customer: string;
+  hidden?: boolean;
 }
 
 export interface User {
@@ -74,7 +94,7 @@ export interface Booking {
   status: BookingStatus;
   priceAtBooking: number;
   notes?: string;
-  review?: { rating: number; comment?: string };
+  review?: { rating: number; comment?: string; createdAt?: string; updatedAt?: string };
   payment?: Payment;
 }
 

@@ -40,9 +40,17 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
 const zoneOf = (b: MyBooking) => b.shop?.timezone;
 // a suspended shop: its customers can still cancel, nothing else
 const closed = (b: MyBooking) => b.shop?.status === 'suspended';
+// a review can be changed for 7 days after it was left (the server checks too)
+const EDIT_DAYS = 7;
+const canEditReview = (b: MyBooking) =>
+  Boolean(b.review?.createdAt) &&
+  Date.now() - Date.parse(b.review!.createdAt!) < EDIT_DAYS * 24 * 60 * 60 * 1000;
 
 export default function MyBookingsPage() {
-  const [tab, setTab] = useState<Tab>('upcoming');
+  // a link from the review request opens the past visits, where the form is
+  const [tab, setTab] = useState<Tab>(() =>
+    new URLSearchParams(window.location.search).has('review') ? 'past' : 'upcoming',
+  );
   const bookings = useLoader(() => bookingsApi.mine(tab), [tab]);
   const [moving, setMoving] = useState<MyBooking | null>(null);
   // the reschedule picker needs the working days and opening hours of the booking's own shop
@@ -112,12 +120,39 @@ export default function MyBookingsPage() {
     setMoving(null);
   };
 
-  const review = async (rating: number, comment: string) => {
-    if (!reviewing) return;
-    const updated = await bookingsApi.review(reviewing, rating, comment);
-    bookings.setData((list) => list?.map((b) => (b.id === updated.id ? updated : b)) ?? null);
+  // Opened from the "How was your visit?" message: the form opens for that visit
+  const reviewId = params.get('review');
+  const linkedVisit =
+    (reviewId &&
+      tab === 'past' &&
+      bookings.data?.find((b) => b.id === reviewId && b.status === 'completed' && !b.review)) ||
+    null;
+  const shownReview = reviewing ?? linkedVisit;
+  const closeReview = () => {
     setReviewing(null);
-    notify('Thanks for your review');
+    if (reviewId) setParams({}, { replace: true });
+  };
+
+  const replaceBooking = (updated: MyBooking) =>
+    bookings.setData((list) => list?.map((b) => (b.id === updated.id ? updated : b)) ?? null);
+
+  const review = async (rating: number, comment: string) => {
+    if (!shownReview) return;
+    const editing = Boolean(shownReview.review);
+    replaceBooking(
+      editing
+        ? await bookingsApi.editReview(shownReview, rating, comment)
+        : await bookingsApi.review(shownReview, rating, comment),
+    );
+    closeReview();
+    notify(editing ? 'Review updated' : 'Thanks for your review');
+  };
+
+  const deleteReview = async () => {
+    if (!shownReview) return;
+    replaceBooking(await bookingsApi.deleteReview(shownReview));
+    closeReview();
+    notify('Review deleted');
   };
 
   const cancel = async () => {
@@ -238,9 +273,20 @@ export default function MyBookingsPage() {
               {b.status === 'completed' && !closed(b) && (
                 <div className="item-actions">
                   {b.review ? (
-                    <span className="rating" aria-label={`You gave ${b.review.rating} out of 5`}>
-                      <span aria-hidden="true">{'★'.repeat(b.review.rating)}</span>
-                    </span>
+                    <>
+                      <span className="rating" aria-label={`You gave ${b.review.rating} out of 5`}>
+                        <span aria-hidden="true">{'★'.repeat(b.review.rating)}</span>
+                      </span>
+                      {canEditReview(b) && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setReviewing(b)}
+                        >
+                          Edit review
+                        </button>
+                      )}
+                    </>
                   ) : (
                     <button
                       type="button"
@@ -295,9 +341,19 @@ export default function MyBookingsPage() {
 
       {tab === 'upcoming' && <WaitlistSection />}
 
-      <Modal open={reviewing !== null} title="Rate your visit" onClose={() => setReviewing(null)}>
-        {reviewing && (
-          <ReviewForm booking={reviewing} onSubmit={review} onCancel={() => setReviewing(null)} />
+      <Modal
+        open={shownReview !== null}
+        title={shownReview?.review ? 'Edit your review' : 'Rate your visit'}
+        onClose={closeReview}
+      >
+        {shownReview && (
+          <ReviewForm
+            key={shownReview.id}
+            booking={shownReview}
+            onSubmit={review}
+            onCancel={closeReview}
+            onDelete={shownReview.review ? deleteReview : undefined}
+          />
         )}
       </Modal>
 

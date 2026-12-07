@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { EmptyState } from '../../components/EmptyState';
 import { Spinner } from '../../components/Spinner';
@@ -50,6 +51,7 @@ function Ranking({ title, items }: { title: string; items: RankedFigure[] }) {
 }
 
 export default function DashboardPage() {
+  const { slug } = useParams();
   const [days, setDays] = useState(28);
   const { data, loading, error } = useLoader(() => statsApi.overview(days), [days]);
   const period = PERIODS.find((p) => p.days === days)!.label;
@@ -144,11 +146,17 @@ export default function DashboardPage() {
             </section>
           )}
 
-          {data.reviews.length > 0 && (
-            <section className="card" aria-labelledby="reviews-title">
+          <section className="card" aria-labelledby="reviews-title">
+            <div className="item-title">
               <h2 className="section-title" id="reviews-title">
                 Latest reviews
               </h2>
+              <Link to={`/s/${slug}/owner/reviews`} className="btn btn-ghost btn-sm">
+                All reviews
+              </Link>
+            </div>
+            {data.reviews.length === 0 && <p className="muted">No reviews in this period.</p>}
+            {data.reviews.length > 0 && (
               <ul className="reviews">
                 {data.reviews.map((r) => (
                   <li key={r.id}>
@@ -165,8 +173,8 @@ export default function DashboardPage() {
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
+            )}
+          </section>
 
           {data.services.length > 0 && (
             <div className="dashboard-pair">
