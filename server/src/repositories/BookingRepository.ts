@@ -233,7 +233,7 @@ export class BookingRepository extends BaseRepository<IBooking> {
       .find(filter)
       .sort({ start: scope === 'upcoming' ? 1 : -1 })
       .limit(50)
-      .populate('shopId', 'slug name')
+      .populate('shopId', 'slug name timezone')
       .populate('barber', 'name')
       .populate('service', 'name durationMin');
   }

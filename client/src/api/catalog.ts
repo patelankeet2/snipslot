@@ -58,6 +58,8 @@ export const settingsApi = {
   // false when the platform has not set up an email provider
   emailEnabled: () =>
     api.get<{ emailEnabled?: boolean }>('/shops').then((r) => r.emailEnabled === true),
+  updateTimezone: (timezone: string) =>
+    api.put<{ settings: ShopSettings }>(shopPath('/settings/timezone'), { timezone }),
   updateHours: (openingHours: OpeningHours[]) =>
     api
       .put<{ settings: ShopSettings }>(shopPath('/settings/hours'), { openingHours })

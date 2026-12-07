@@ -8,6 +8,7 @@ import {
   formatTime,
   formatWorkingDays,
   partOfDay,
+  setShopTimezone,
   shiftDay,
   weekdayOf,
 } from './format';
@@ -66,5 +67,21 @@ describe('prices, durations and working days', () => {
     expect(formatWorkingDays([5, 1, 3])).toBe('Mon, Wed, Fri');
     expect(formatWorkingDays([])).toBe('Not working');
     expect(formatWorkingDays([0, 1, 2, 3, 4, 5, 6])).toBe('Every day');
+  });
+});
+
+describe('the shop clock', () => {
+  const instant = '2030-01-07T21:00:00Z'; // 10:00 am Tuesday in Auckland
+
+  it('follows the shop being viewed, and goes back to Auckland after', () => {
+    setShopTimezone('Australia/Perth');
+    expect(formatTime(instant).toLowerCase()).toMatch(/^5:00\s?am$/);
+    expect(dateParts(instant).weekday).toBe('Tue');
+    setShopTimezone(undefined);
+    expect(formatTime(instant).toLowerCase()).toMatch(/^10:00\s?am$/);
+  });
+
+  it('lets a page that lists several shops pass the zone itself', () => {
+    expect(formatTime(instant, 'Australia/Perth').toLowerCase()).toMatch(/^5:00\s?am$/);
   });
 });

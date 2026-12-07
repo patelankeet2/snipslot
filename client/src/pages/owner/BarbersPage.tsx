@@ -9,10 +9,12 @@ import { PersonPhoto } from '../../components/PersonPhoto';
 import { BarberForm } from '../../components/owner/BarberForm';
 import { DepositCard } from '../../components/owner/DepositCard';
 import { HoursEditor } from '../../components/owner/HoursEditor';
+import { TimezoneCard } from '../../components/owner/TimezoneCard';
 import { barbersApi, settingsApi, type BarberInput } from '../../api/catalog';
 import { errorMessage } from '../../api/client';
 import { useLoader } from '../../hooks/useLoader';
 import { useToast } from '../../hooks/useToast';
+import { useShops } from '../../hooks/useShops';
 import { formatWorkingDays } from '../../utils/format';
 import type { Barber } from '../../types';
 
@@ -21,6 +23,8 @@ type Editing = Barber | 'new' | null;
 export default function BarbersPage() {
   const barbers = useLoader(() => barbersApi.list(true));
   const settings = useLoader(() => settingsApi.get());
+  // the shop list carries the time zone that pages show times in
+  const { reload: reloadShops } = useShops();
   const { notify } = useToast();
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<Barber | null>(null);
@@ -142,6 +146,16 @@ export default function BarbersPage() {
       )}
 
       {settings.data && <HoursEditor initial={settings.data.openingHours} />}
+      {settings.data && (
+        <TimezoneCard
+          key={settings.data.timezone}
+          initial={settings.data.timezone}
+          onSaved={() => {
+            settings.reload();
+            void reloadShops();
+          }}
+        />
+      )}
       {settings.data?.paymentsEnabled && <DepositCard initial={settings.data.depositAmount ?? 0} />}
       {settings.error && <p className="notice">{settings.error}</p>}
 

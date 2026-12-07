@@ -38,7 +38,9 @@ describe('NotificationFactory', () => {
   it('sends the customer to their bookings for a reminder', () => {
     const reminder = factory.create('booking.reminder', data, shop);
     expect(reminder.title).toBe('See you soon');
-    expect(reminder.body).toBe('Your Skin Fade with Jordan at SnipSlot Barbers is Tue 8 Jan at 10:00 AM');
+    expect(reminder.body).toBe(
+      'Your Skin Fade with Jordan at SnipSlot Barbers is Tue 8 Jan at 10:00 AM',
+    );
     expect(reminder.url).toBe('/bookings');
     // a separate tag so the reminder does not replace the booking notification
     expect(reminder.tag).toBe('reminder-abc123');

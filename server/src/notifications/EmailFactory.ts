@@ -98,7 +98,10 @@ export class EmailFactory {
         path: '/bookings',
       }),
       ...(withCalendar && {
-        attachment: { name: 'snipslot-booking.ics', content: buildCalendarFile({ ...data, location: shop.name }, this.appUrl) },
+        attachment: {
+          name: 'snipslot-booking.ics',
+          content: buildCalendarFile({ ...data, location: shop.name }, this.appUrl),
+        },
       }),
     };
   }

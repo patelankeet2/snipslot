@@ -18,6 +18,13 @@ export async function updateDeposit(req: Request, res: Response) {
   res.json({ settings });
 }
 
+export async function updateTimezone(req: Request, res: Response) {
+  const settings = settingsService.view(
+    await settingsService.updateTimezone(req.shop!, req.body.timezone),
+  );
+  res.json({ settings });
+}
+
 export async function updateHours(req: Request, res: Response) {
   const settings = settingsService.view(await settingsService.updateHours(req.shop!, req.body));
   res.json({ settings });

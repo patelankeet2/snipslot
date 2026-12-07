@@ -15,7 +15,7 @@ import { shopRequestSchema } from '../validators/shop.schemas';
 // What belongs to the person across every shop, for the screens that are not about one shop
 const router = Router();
 
-type Shop = { _id: unknown; slug: string; name: string };
+type Shop = { _id: unknown; slug: string; name: string; timezone: string };
 
 // the shop comes back filled in; the app needs its address and name next to each item
 const withShop = (doc: HydratedDocument<{ shopId?: unknown }>) => {
@@ -23,7 +23,7 @@ const withShop = (doc: HydratedDocument<{ shopId?: unknown }>) => {
   return {
     ...doc.toJSON(),
     shopId: shop ? String(shop._id) : undefined,
-    shop: shop ? { slug: shop.slug, name: shop.name } : undefined,
+    shop: shop ? { slug: shop.slug, name: shop.name, timezone: shop.timezone } : undefined,
   };
 };
 
@@ -37,6 +37,7 @@ router.get('/shops', requireAuth, async (req, res) => {
     slug: s.slug,
     name: s.name,
     status: s.status,
+    timezone: s.timezone,
   });
   res.json({
     shops: open.map(short),

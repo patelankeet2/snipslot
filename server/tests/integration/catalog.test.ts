@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { DateTime } from 'luxon';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app';
 import { BookingModel } from '../../src/models/Booking';
@@ -6,7 +7,7 @@ import { BarberModel } from '../../src/models/Barber';
 import { ServiceModel } from '../../src/models/Service';
 import { DEFAULT_OPENING_HOURS } from '../../src/repositories/SettingsRepository';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
-import { createUser, seedShop } from '../helpers/factory';
+import { createUser, FUTURE_TUESDAY, seedShop } from '../helpers/factory';
 
 const app = createApp();
 
@@ -189,5 +190,47 @@ describe('opening hours', () => {
       0, 1, 2, 3, 4, 5, 6,
     ]);
     expect(res.body.settings.openingHours[4].close).toBe('20:00');
+  });
+});
+
+describe('time zone', () => {
+  const firstSlot = async (auth: Record<string, string>, fade: string, jordan: string) => {
+    const res = await request(app)
+      .get(`/api/slots?serviceId=${fade}&barberId=${jordan}&date=${FUTURE_TUESDAY}`)
+      .set(auth);
+    return res.body.slots[0].start as string;
+  };
+
+  it('lets the owner move the shop to another clock, and times follow it', async () => {
+    const { fade, jordan } = await seedShop();
+    const owner = await createUser('owner');
+    const customer = await createUser('customer');
+    const tuesday = DEFAULT_OPENING_HOURS.find((h) => h.day === 2)!;
+
+    const res = await request(app)
+      .put('/api/settings/timezone')
+      .set(owner.auth)
+      .send({ timezone: 'Australia/Perth' });
+    expect(res.status).toBe(200);
+    expect(res.body.settings.timezone).toBe('Australia/Perth');
+
+    // the shop still opens at the same hour, now on the Perth clock
+    const start = await firstSlot(customer.auth, fade.id, jordan.id);
+    expect(DateTime.fromISO(start).setZone('Australia/Perth').toFormat('HH:mm')).toBe(tuesday.open);
+    // and the app is told which clock to show times in
+    const shops = await request(app).get('/api/shops').set(customer.auth);
+    expect(shops.body.shops[0].timezone).toBe('Australia/Perth');
+  });
+
+  it('only takes a zone from the list, and only from the owner', async () => {
+    await seedShop();
+    const owner = await createUser('owner');
+    const customer = await createUser('customer');
+    const put = (auth: Record<string, string>, timezone: unknown) =>
+      request(app).put('/api/settings/timezone').set(auth).send({ timezone });
+
+    expect((await put(owner.auth, 'Europe/London')).status).toBe(400);
+    expect((await put(owner.auth, 'Not/AZone')).status).toBe(400);
+    expect((await put(customer.auth, 'Australia/Perth')).status).toBe(403);
   });
 });

@@ -26,7 +26,8 @@ export type ChangeResult = { queued: false; booking: MyBooking } | { queued: tru
 // a booking is changed in its own shop, which may not be the one on screen
 const pathOf = (b: MyBooking) => shopPath(`/bookings/${b.id}`, b.shop?.slug);
 
-const describe = (b: MyBooking) => `${b.service.name} on ${formatShortDate(b.start)}`;
+const describe = (b: MyBooking) =>
+  `${b.service.name} on ${formatShortDate(b.start, b.shop?.timezone)}`;
 
 export const bookingsApi = {
   calendarUrl: (b: MyBooking) =>

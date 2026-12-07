@@ -5,6 +5,19 @@ import { openingHoursSchema, type IOpeningHours } from './ShopSettings';
 // the shop that existed before there could be more than one
 export const FIRST_SHOP_SLUG = 'snipslot';
 
+// the clocks a shop can run on, New Zealand and Australia (the client offers the same list)
+export const TIMEZONES = [
+  'Pacific/Auckland',
+  'Pacific/Chatham',
+  'Australia/Sydney',
+  'Australia/Melbourne',
+  'Australia/Hobart',
+  'Australia/Brisbane',
+  'Australia/Adelaide',
+  'Australia/Darwin',
+  'Australia/Perth',
+] as const;
+
 export const SHOP_STATUSES = ['pending', 'active', 'suspended'] as const;
 
 export interface IShop {

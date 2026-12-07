@@ -3,6 +3,7 @@ import { useShops, rememberShop } from '../hooks/useShops';
 import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { setShop } from '../api/client';
+import { setShopTimezone } from '../utils/format';
 import { Spinner } from './Spinner';
 import NotFoundPage from '../pages/NotFoundPage';
 
@@ -17,7 +18,10 @@ export function ShopScope() {
   setShop(slug);
 
   if (loading) return <Spinner label="Opening the shop" />;
-  const known = [...shops, ...owned].some((s) => s.slug === slug);
+  const here = [...shops, ...owned].find((s) => s.slug === slug);
+  const known = here !== undefined;
+  // times on these pages are the shop's own, wherever the phone is
+  setShopTimezone(here?.timezone);
   // offline the list may be missing, so let the saved pages try
   if (!known && online) return <NotFoundPage />;
   if (user?.role === 'customer') rememberShop(slug);

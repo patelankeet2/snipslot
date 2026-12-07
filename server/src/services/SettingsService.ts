@@ -16,6 +16,10 @@ export class SettingsService {
     return this.save(shop, { depositAmount });
   }
 
+  updateTimezone(shop: ShopDoc, timezone: string) {
+    return this.save(shop, { timezone });
+  }
+
   updateHours(shop: ShopDoc, { openingHours, slotStepMin }: HoursInput) {
     // keep the days in Sunday to Saturday order however the client sent them
     const sorted = [...openingHours].sort((a, b) => a.day - b.day);

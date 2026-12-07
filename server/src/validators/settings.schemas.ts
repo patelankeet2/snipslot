@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { timeOfDay } from './common.schemas';
+import { TIMEZONES } from '../models/Shop';
 
 const dayHours = z
   .object({
@@ -24,6 +25,10 @@ export const hoursUpdateSchema = z.object({
 
 export const depositUpdateSchema = z.object({
   depositAmount: z.number().int('Whole dollars only').min(0).max(100, 'At most $100'),
+});
+
+export const timezoneUpdateSchema = z.object({
+  timezone: z.enum(TIMEZONES, 'Pick a time zone from the list'),
 });
 
 export type HoursInput = z.infer<typeof hoursUpdateSchema>;

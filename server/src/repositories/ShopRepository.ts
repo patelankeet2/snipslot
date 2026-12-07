@@ -5,7 +5,7 @@ import { FIRST_SHOP_SLUG, ShopModel, type IShop } from '../models/Shop';
 import type { ShopInfo } from '../events/bookingEvents';
 
 export type ShopSettingsChange = Partial<
-  Pick<IShop, 'openingHours' | 'slotStepMin' | 'depositAmount' | 'reminderLeadMin'>
+  Pick<IShop, 'openingHours' | 'slotStepMin' | 'depositAmount' | 'reminderLeadMin' | 'timezone'>
 >;
 
 export class ShopRepository extends BaseRepository<IShop> {

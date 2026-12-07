@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DateStrip } from './DateStrip';
 import { SlotGrid } from './SlotGrid';
-import { formatLongDate, formatShortDate, formatTime } from '../../utils/format';
+import { formatLongDate, formatShortDate, formatTime, setShopTimezone } from '../../utils/format';
 import { errorMessage } from '../../api/client';
 import type { Slot, MyBooking } from '../../api/bookings';
 import type { Barber, OpeningHours } from '../../types';
@@ -21,6 +21,9 @@ export function RescheduleForm({ booking, barber, openingHours, onSubmit, onCanc
   const [slot, setSlot] = useState<Slot | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // the day strip and times below are in the clock of the booking's shop,
+  // which on My bookings may not be the last shop that was open
+  setShopTimezone(booking.shop?.timezone);
 
   const save = async () => {
     if (!slot) return;

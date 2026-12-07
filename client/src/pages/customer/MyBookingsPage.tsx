@@ -36,6 +36,9 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
   no_show: 'Missed',
 };
 
+// bookings from several shops are listed together, each in its own shop's time
+const zoneOf = (b: MyBooking) => b.shop?.timezone;
+
 export default function MyBookingsPage() {
   const [tab, setTab] = useState<Tab>('upcoming');
   const bookings = useLoader(() => bookingsApi.mine(tab), [tab]);
@@ -100,7 +103,9 @@ export default function MyBookingsPage() {
             ?.map((b) => (b.id === updated.id ? updated : b))
             .sort((a, b) => a.start.localeCompare(b.start)) ?? null,
       );
-      notify(`Moved to ${formatShortDate(updated.start)} at ${formatTime(updated.start)}`);
+      notify(
+        `Moved to ${formatShortDate(updated.start, zoneOf(updated))} at ${formatTime(updated.start, zoneOf(updated))}`,
+      );
     }
     setMoving(null);
   };
@@ -187,9 +192,9 @@ export default function MyBookingsPage() {
               className={`card my-booking status-${b.status}${pendingFor.has(b.id) ? ' is-pending' : ''}`}
             >
               <div className="date-badge" aria-hidden="true">
-                <span>{dateParts(b.start).weekday}</span>
-                <strong>{dateParts(b.start).day}</strong>
-                <span>{dateParts(b.start).month}</span>
+                <span>{dateParts(b.start, zoneOf(b)).weekday}</span>
+                <strong>{dateParts(b.start, zoneOf(b)).day}</strong>
+                <span>{dateParts(b.start, zoneOf(b)).month}</span>
               </div>
 
               <div className="booking-info">
@@ -204,7 +209,8 @@ export default function MyBookingsPage() {
                   )}
                 </div>
                 <p className="muted">
-                  {formatShortDate(b.start)}, {formatTime(b.start)} to {formatTime(b.end)}
+                  {formatShortDate(b.start, zoneOf(b))}, {formatTime(b.start, zoneOf(b))} to{' '}
+                  {formatTime(b.end, zoneOf(b))}
                 </p>
                 <p className="muted">
                   with {b.barber.name}
@@ -306,7 +312,7 @@ export default function MyBookingsPage() {
         title="Cancel this booking?"
         message={
           cancelling
-            ? `${cancelling.service.name} on ${formatShortDate(cancelling.start)} at ${formatTime(cancelling.start)} will be cancelled and the time freed up for someone else.${refundNote(cancelling)}`
+            ? `${cancelling.service.name} on ${formatShortDate(cancelling.start, zoneOf(cancelling))} at ${formatTime(cancelling.start, zoneOf(cancelling))} will be cancelled and the time freed up for someone else.${refundNote(cancelling)}`
             : ''
         }
         confirmLabel="Cancel booking"

@@ -24,8 +24,14 @@ export function formatDuration(minutes: number) {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
-// Times are always shown in the shop's timezone, whatever the phone is set to
-export function formatTime(iso: string, timeZone = config.shopTimezone) {
+// Times are always shown in the shop's timezone, whatever the phone is set to.
+// The shop being viewed sets it (see ShopScope); pages that list several shops pass their own.
+let shopZone = config.shopTimezone;
+export function setShopTimezone(timeZone?: string) {
+  shopZone = timeZone || config.shopTimezone;
+}
+
+export function formatTime(iso: string, timeZone = shopZone) {
   return new Intl.DateTimeFormat('en-NZ', {
     hour: 'numeric',
     minute: '2-digit',
@@ -51,7 +57,7 @@ export function formatLongDate(isoDay: string) {
 }
 
 // Today's date (YYYY-MM-DD) in the shop's timezone
-export function todayInShop(timeZone = config.shopTimezone) {
+export function todayInShop(timeZone = shopZone) {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
 }
 
@@ -67,7 +73,7 @@ export function weekdayOf(isoDay: string) {
 }
 
 // "Wed 18 Nov" style label for date chips and cards
-export function formatShortDate(iso: string, timeZone = config.shopTimezone) {
+export function formatShortDate(iso: string, timeZone = shopZone) {
   // plain days are formatted in UTC (see dayToDate), real instants in the shop's timezone
   const isDay = iso.length === 10;
   return new Intl.DateTimeFormat('en-NZ', {
@@ -79,7 +85,7 @@ export function formatShortDate(iso: string, timeZone = config.shopTimezone) {
 }
 
 // separate pieces for the little calendar badge on booking cards
-export function dateParts(iso: string, timeZone = config.shopTimezone) {
+export function dateParts(iso: string, timeZone = shopZone) {
   const parts = new Intl.DateTimeFormat('en-NZ', {
     weekday: 'short',
     day: 'numeric',
@@ -91,7 +97,7 @@ export function dateParts(iso: string, timeZone = config.shopTimezone) {
 }
 
 // which part of the day a slot falls in, for grouping the slot grid
-export function partOfDay(iso: string, timeZone = config.shopTimezone) {
+export function partOfDay(iso: string, timeZone = shopZone) {
   const hour = Number(
     new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hourCycle: 'h23', timeZone }).format(
       new Date(iso),

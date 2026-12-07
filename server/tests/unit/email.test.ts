@@ -44,7 +44,9 @@ describe('EmailFactory', () => {
 
   it('says who made the change', () => {
     const byShop = { ...data, actorRole: 'owner' as const };
-    expect(factory.create('booking.cancelled', data, shop).subject).toBe('Your booking is cancelled');
+    expect(factory.create('booking.cancelled', data, shop).subject).toBe(
+      'Your booking is cancelled',
+    );
     expect(factory.create('booking.cancelled', byShop, shop).subject).toBe(
       'The shop cancelled your booking',
     );
@@ -60,10 +62,14 @@ describe('EmailFactory', () => {
   });
 
   it('never puts a name into the page as HTML', () => {
-    const { html } = factory.create('booking.created', {
-      ...data,
-      customerName: '<img src=x onerror=alert(1)>',
-    }, shop);
+    const { html } = factory.create(
+      'booking.created',
+      {
+        ...data,
+        customerName: '<img src=x onerror=alert(1)>',
+      },
+      shop,
+    );
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img');
   });

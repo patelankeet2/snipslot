@@ -75,6 +75,7 @@ describe('owners only run their own shop', () => {
       call('delete', `${n}/barbers/${north.jordan.id}`, mainOwner.auth),
       call('put', `${n}/settings/hours`, mainOwner.auth, { openingHours: hours }),
       call('put', `${n}/settings/deposit`, mainOwner.auth, { depositAmount: 50 }),
+      call('put', `${n}/settings/timezone`, mainOwner.auth, { timezone: 'Australia/Perth' }),
       call('get', `${n}/stats`, mainOwner.auth),
       call('get', `${n}/bookings/schedule`, mainOwner.auth),
       call('post', `${n}/uploads/image?folder=services`, mainOwner.auth),
