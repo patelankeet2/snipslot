@@ -310,7 +310,11 @@ export class BookingService {
     const updated = this.assertStillBooked(
       await this.bookings.updateIfBooked(id, { status }, booking.payment?.status),
     );
-    return this.withDetails(updated);
+    const detailed = await this.withDetails(updated);
+    if (status === 'completed') {
+      bookingEvents.emit('booking.completed', toEventData(detailed, 'owner'));
+    }
+    return detailed;
   }
 
   // ---------- helpers ----------

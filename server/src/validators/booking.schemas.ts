@@ -47,6 +47,20 @@ export const reviewSchema = z.object({
   comment: z.string().trim().max(500, 'Keep it under 500 characters').optional(),
 });
 
+export const reviewsQuerySchema = z.object({ barberId: objectId.optional() });
+
+export const ownerReviewsQuerySchema = z.object({
+  barberId: objectId.optional(),
+  rating: z.coerce.number().int().min(1).max(5).optional(),
+});
+
+export const reviewHiddenSchema = z.object({ hidden: z.boolean() });
+
+// an empty reply takes the reply away
+export const reviewReplySchema = z.object({
+  text: z.string().trim().max(500, 'Keep it under 500 characters'),
+});
+
 export const waitlistJoinSchema = z.object({
   serviceId: objectId,
   barberId: objectId,

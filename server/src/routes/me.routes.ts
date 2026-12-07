@@ -31,15 +31,17 @@ const withShop = (doc: HydratedDocument<{ shopId?: unknown }>) => {
 
 // the shops people can book at, the ones they run, and what the platform has set up
 router.get('/shops', requireAuth, async (req, res) => {
-  const [open, owned] = await Promise.all([
+  const [open, owned, ratings] = await Promise.all([
     shopRepository.findActive(),
     shopRepository.ownedBy(req.user!.id),
+    bookingRepository.shopRatings(),
   ]);
   const short = (s: Shop & { status: string }) => ({
     slug: s.slug,
     name: s.name,
     status: s.status,
     timezone: s.timezone,
+    rating: ratings.get(String(s._id)) ?? null,
   });
   res.json({
     shops: open.map(short),

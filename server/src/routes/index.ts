@@ -11,6 +11,7 @@ import jobRoutes from './job.routes';
 import waitlistRoutes from './waitlist.routes';
 import statsRoutes from './stats.routes';
 import uploadRoutes from './upload.routes';
+import reviewRoutes from './review.routes';
 import { apiLimiter } from '../middleware/rateLimit';
 import { requireAuth } from '../middleware/auth';
 import { loadShop } from '../middleware/shop';
@@ -27,6 +28,7 @@ const PER_SHOP = {
   '/uploads': uploadRoutes,
   '/stats': statsRoutes,
   '/waitlist': waitlistRoutes,
+  '/reviews': reviewRoutes,
 };
 
 // All API routes are mounted here under /api

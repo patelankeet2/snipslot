@@ -3,6 +3,8 @@ import { env } from './config/env';
 import { database } from './config/db';
 import { logger } from './utils/logger';
 import {
+  bookingRepository,
+  emailFactory,
   emailService,
   notificationFactory,
   pushService,
@@ -13,6 +15,7 @@ import {
 import { registerNotificationListener } from './listeners/notificationListener';
 import { registerWaitlistListener } from './listeners/waitlistListener';
 import { registerEmailListener } from './listeners/emailListener';
+import { registerReviewRequestListener } from './listeners/reviewRequestListener';
 
 async function start() {
   // connect first so we never accept requests we cannot serve
@@ -22,6 +25,13 @@ async function start() {
   registerNotificationListener(pushService, notificationFactory, emailService, shopRepository);
   registerEmailListener(emailService, shopRepository);
   registerWaitlistListener(waitlistService);
+  registerReviewRequestListener(
+    bookingRepository,
+    pushService,
+    emailService,
+    emailFactory,
+    shopRepository,
+  );
   if (!emailService.enabled) logger.info('Emails are off, no provider is set up');
   if (env.cronEnabled) reminderJob.schedule();
 

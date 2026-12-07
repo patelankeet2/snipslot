@@ -24,6 +24,7 @@ import { EmailFactory } from './notifications/EmailFactory';
 import { EmailService } from './services/EmailService';
 import { BrevoEmailSender } from './services/EmailSender';
 import { ReminderJob } from './jobs/reminderJob';
+import { ReviewService } from './services/ReviewService';
 
 // Composition root: every service gets its dependencies here, in one place.
 // Controllers import from this file instead of creating things themselves.
@@ -49,6 +50,7 @@ export const barberService = new BarberService(barberRepository, bookingReposito
 export const settingsService = new SettingsService(shopRepository);
 export const statsService = new StatsService(bookingRepository);
 export const depositService = new DepositService(bookingRepository, payments, env.appUrl);
+export const reviewService = new ReviewService(bookingRepository);
 export const bookingService = new BookingService(
   bookingRepository,
   serviceRepository,
@@ -60,7 +62,7 @@ export const bookingService = new BookingService(
 const pushSubscriptionRepository = new PushSubscriptionRepository();
 export const pushService = new PushService(pushSubscriptionRepository, shopRepository);
 export const notificationFactory = new NotificationFactory();
-const emailFactory = new EmailFactory(env.appUrl);
+export const emailFactory = new EmailFactory(env.appUrl);
 export const emailService = new EmailService(
   userRepository,
   emailFactory,

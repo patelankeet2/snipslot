@@ -31,6 +31,16 @@ export interface StatsRow {
   barbers: RankedRow[];
 }
 
+// reviews other customers can see, and that count towards averages
+const VISIBLE = { 'review.rating': { $gte: 1 }, 'review.hidden': { $ne: true } };
+
+export interface ReviewFilter {
+  barberId?: string;
+  rating?: number;
+  withHidden?: boolean;
+  limit?: number;
+}
+
 // price of the booking if it was completed, otherwise nothing
 const EARNED = { $cond: [{ $eq: ['$status', 'completed'] }, '$priceAtBooking', 0] };
 const DONE = { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] };
@@ -332,7 +342,7 @@ export class BookingRepository extends BaseRepository<IBooking> {
       average: number;
       count: number;
     }>([
-      { $match: { shopId, 'review.rating': { $gte: 1 } } },
+      { $match: { shopId, ...VISIBLE } },
       { $group: { _id: '$barber', average: { $avg: '$review.rating' }, count: { $sum: 1 } } },
     ]);
     return new Map(
@@ -341,6 +351,116 @@ export class BookingRepository extends BaseRepository<IBooking> {
         { average: Math.round(r.average * 10) / 10, count: r.count },
       ]),
     );
+  }
+
+  // average and number of ratings for each shop, or for one shop
+  async shopRatings(shopId?: Types.ObjectId) {
+    const rows = await this.model.aggregate<{
+      _id: Types.ObjectId;
+      average: number;
+      count: number;
+    }>([
+      { $match: { ...(shopId && { shopId }), ...VISIBLE } },
+      { $group: { _id: '$shopId', average: { $avg: '$review.rating' }, count: { $sum: 1 } } },
+    ]);
+    return new Map(
+      rows.map((r) => [
+        String(r._id),
+        { average: Math.round(r.average * 10) / 10, count: r.count },
+      ]),
+    );
+  }
+
+  // A shop's reviews, newest first. Other customers never see hidden ones; the owner does.
+  findReviews(
+    shopId: Types.ObjectId,
+    { barberId, rating, withHidden = false, limit = 20 }: ReviewFilter = {},
+  ) {
+    return this.model
+      .find({
+        shopId,
+        ...(withHidden ? { 'review.rating': { $gte: 1 } } : VISIBLE),
+        ...(barberId && { barber: new Types.ObjectId(barberId) }),
+        ...(rating && { 'review.rating': rating }),
+      })
+      .sort({ 'review.createdAt': -1 })
+      .limit(limit)
+      .populate('customer', 'name')
+      .populate('barber', 'name')
+      .populate('service', 'name');
+  }
+
+  // Each change below only works on a booking of this shop that has a review,
+  // checked in the same step as the write
+  setReviewHidden(shopId: Types.ObjectId, id: string, hidden: boolean) {
+    return this.model.findOneAndUpdate(
+      { _id: new Types.ObjectId(id), shopId, review: { $exists: true } },
+      { $set: { 'review.hidden': hidden } },
+      { returnDocument: 'after' },
+    );
+  }
+
+  setReviewReply(shopId: Types.ObjectId, id: string, text: string | null) {
+    return this.model.findOneAndUpdate(
+      { _id: new Types.ObjectId(id), shopId, review: { $exists: true } },
+      text
+        ? { $set: { 'review.reply': { text, createdAt: new Date() } } }
+        : { $unset: { 'review.reply': 1 } },
+      { returnDocument: 'after', runValidators: true },
+    );
+  }
+
+  // The customer may change or remove their own review for a while after leaving it
+  editReview(
+    id: string,
+    customerId: string,
+    since: Date,
+    change: { rating: number; comment?: string },
+  ) {
+    return this.model.findOneAndUpdate(
+      {
+        _id: new Types.ObjectId(id),
+        customer: new Types.ObjectId(customerId),
+        'review.createdAt': { $gte: since },
+      },
+      {
+        $set: {
+          'review.rating': change.rating,
+          'review.updatedAt': new Date(),
+          ...(change.comment ? { 'review.comment': change.comment } : {}),
+        },
+        ...(change.comment ? {} : { $unset: { 'review.comment': 1 } }),
+      },
+      { returnDocument: 'after', runValidators: true },
+    );
+  }
+
+  deleteReview(id: string, customerId: string, since: Date) {
+    return this.model.findOneAndUpdate(
+      {
+        _id: new Types.ObjectId(id),
+        customer: new Types.ObjectId(customerId),
+        'review.createdAt': { $gte: since },
+      },
+      { $unset: { review: 1 } },
+      { returnDocument: 'after' },
+    );
+  }
+
+  // Claims the one review request a completed visit gets. Null when it was already sent.
+  claimReviewRequest(id: string) {
+    return this.model
+      .findOneAndUpdate(
+        {
+          _id: new Types.ObjectId(id),
+          status: 'completed',
+          review: { $exists: false },
+          reviewAskedAt: { $exists: false },
+        },
+        { $set: { reviewAskedAt: new Date() } },
+        { returnDocument: 'after' },
+      )
+      .populate(WITH_NAMES);
   }
 
   // newest reviews of visits in a period, with names for the owner

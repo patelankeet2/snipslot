@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { bookingService } from '../container';
+import { bookingService, reviewService } from '../container';
 import { env } from '../config/env';
 import { buildCalendarFile } from '../utils/calendar';
 import type { Actor } from '../services/BookingService';
@@ -72,4 +72,15 @@ export async function getSchedule(req: Request, res: Response) {
 export async function updateBookingStatus(req: Request, res: Response) {
   const booking = await bookingService.updateStatus(req.shop!, id(req), req.body.status);
   res.json({ booking });
+}
+
+// the customer changes or removes their own review, for a while after leaving it
+export async function editReview(req: Request, res: Response) {
+  await reviewService.edit(req.shop!, id(req), req.user!.id, req.body);
+  res.json({ booking: await bookingService.getForActor(req.shop!, id(req), actor(req)) });
+}
+
+export async function deleteReview(req: Request, res: Response) {
+  await reviewService.remove(req.shop!, id(req), req.user!.id);
+  res.json({ booking: await bookingService.getForActor(req.shop!, id(req), actor(req)) });
 }

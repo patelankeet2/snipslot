@@ -21,6 +21,8 @@ import {
   refreshPayment,
   reviewBooking,
   updateBookingStatus,
+  editReview,
+  deleteReview,
 } from '../controllers/booking.controller';
 
 const router = Router();
@@ -48,6 +50,18 @@ router.post(
   requireShopCustomer,
   validate({ params: idParamSchema, body: reviewSchema }),
   reviewBooking,
+);
+router.put(
+  '/:id/review',
+  requireShopCustomer,
+  validate({ params: idParamSchema, body: reviewSchema }),
+  editReview,
+);
+router.delete(
+  '/:id/review',
+  requireShopCustomer,
+  validate({ params: idParamSchema }),
+  deleteReview,
 );
 
 router.patch(

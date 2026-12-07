@@ -41,7 +41,13 @@ describe('shop list', () => {
 
     const own = await request(app).get('/api/shops').set(owner.auth);
     expect(own.body.owned).toEqual([
-      { slug: 'north', name: 'North Cuts', status: 'pending', timezone: 'Pacific/Auckland' },
+      {
+        slug: 'north',
+        name: 'North Cuts',
+        status: 'pending',
+        timezone: 'Pacific/Auckland',
+        rating: null,
+      },
     ]);
     expect((await request(app).get('/api/shops')).status).toBe(401);
   });

@@ -24,6 +24,16 @@ export interface IPayment {
   movedLate?: boolean;
 }
 
+export interface IReview {
+  rating: number;
+  comment?: string;
+  createdAt: Date;
+  updatedAt?: Date; // set when the customer edits it
+  // hidden by the owner: kept, but not shown to other customers or counted in averages
+  hidden?: boolean;
+  reply?: { text: string; createdAt: Date };
+}
+
 export interface IBooking {
   shopId?: Types.ObjectId;
   customer: Types.ObjectId;
@@ -39,7 +49,9 @@ export interface IBooking {
   cancelledAt?: Date;
   payment?: IPayment;
   // left by the customer after a completed visit, at most once
-  review?: { rating: number; comment?: string; createdAt: Date };
+  review?: IReview;
+  // when the customer was asked for a review, so they are only asked once
+  reviewAskedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -88,10 +100,22 @@ const bookingSchema = new Schema<IBooking>(
           rating: { type: Number, required: true, min: 1, max: 5 },
           comment: { type: String, trim: true, maxlength: 500 },
           createdAt: { type: Date, required: true },
+          updatedAt: { type: Date },
+          hidden: { type: Boolean, default: false },
+          reply: {
+            type: new Schema(
+              {
+                text: { type: String, required: true, trim: true, maxlength: 500 },
+                createdAt: { type: Date, required: true },
+              },
+              { _id: false },
+            ),
+          },
         },
         { _id: false },
       ),
     },
+    reviewAskedAt: { type: Date },
   },
   { timestamps: true, toJSON: jsonOptions },
 );
@@ -111,6 +135,8 @@ bookingSchema.index({ customer: 1, start: -1 });
 bookingSchema.index({ 'payment.status': 1, 'payment.expiresAt': 1 }, { sparse: true });
 // average rating per barber
 bookingSchema.index({ barber: 1, 'review.rating': 1 });
+// a shop's reviews, newest first
+bookingSchema.index({ shopId: 1, 'review.createdAt': -1 });
 // dashboard figures over a range of days, all barbers
 bookingSchema.index({ start: 1, status: 1 });
 // reminder job looks for upcoming bookings that have not been reminded yet

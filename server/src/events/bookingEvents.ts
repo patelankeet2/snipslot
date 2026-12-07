@@ -28,6 +28,8 @@ export interface BookingEvents {
   'booking.reminder': BookingEventData;
   // a held time that was never paid for; not a booking, so nobody is told it was cancelled
   'booking.released': BookingEventData;
+  // the owner marked the visit as done, so the customer can be asked how it went
+  'booking.completed': BookingEventData;
 }
 
 export type BookingEventName = keyof BookingEvents;
@@ -44,7 +46,7 @@ export interface ShopLookup {
 }
 
 // the events people get a message about
-export type MessageEventName = Exclude<BookingEventName, 'booking.released'>;
+export type MessageEventName = Exclude<BookingEventName, 'booking.released' | 'booking.completed'>;
 
 // A thin typed wrapper so emit / on both check the event name and its data
 class BookingEventBus {
