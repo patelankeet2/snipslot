@@ -84,6 +84,7 @@ All routes are under `/api`. Signed in requests use the `snipslot_session` httpO
 | PUT | `/settings/hours`, `/settings/deposit`, `/settings/timezone` | owner |
 | GET | `/bookings/schedule?date=YYYY-MM-DD` | owner |
 | PATCH | `/bookings/:id/status` | owner |
+| POST | `/bookings/:id/repeat` `{ everyWeeks, times }` | the customer who made the booking |
 
 ## Postman
 
@@ -140,10 +141,17 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 
 ## Emails and calendar
 
-- Customers get an email when a booking is made, moved or cancelled, with a calendar file for new times. The reminder goes by email only when no push reached any of their devices.
+- Customers get an email when a booking is made, moved or cancelled. New times come with a calendar file and "Add to Google Calendar" and "Add to Outlook" links, for phones that cannot open the file. The reminder goes by email only when no push reached any of their devices.
 - A second listener on the same booking events sends them, so the booking code did not change. A failing email provider never breaks a booking.
 - Emails go through Brevo (`BREVO_API_KEY` and a verified `EMAIL_FROM` in `server/.env`). Without them the app works and simply sends no emails.
-- Customers can turn emails off on the Profile page, and download a calendar file from My bookings.
+- Customers can turn emails off on the Profile page. My bookings has the same calendar file and links.
+
+## Booking again
+
+- Past visits have a "Book again" button. It opens the booking page of that shop with the same service and barber already picked, so only the time is left.
+- After booking, or from an upcoming booking, a customer can book the same time every 1 to 8 weeks, up to 6 more visits. The time stays the same on the shop's clock, also when daylight saving changes.
+- Every visit goes through the normal checks. A time that is taken is skipped and listed with a "Pick another time" link, so nothing is ever double booked.
+- Only the first visit takes a deposit. A booking that is still waiting for its deposit cannot be repeated yet.
 
 ## Photos on AWS S3
 
