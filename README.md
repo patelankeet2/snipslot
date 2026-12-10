@@ -328,6 +328,6 @@ GitHub Actions (`.github/workflows/ci.yml`) runs lint, type checks, tests with c
 | Reminders | Timer inside the API (`ENABLE_CRON=true`), kept awake by an uptime monitor | GitHub Actions calls `POST /api/jobs/reminders` as a fallback, but its schedule is often hours late |
 | Backups | GitHub Actions nightly `mongodump` to a private S3 bucket | Lifecycle rule removes copies after 30 days |
 
-`vercel.json` also sets security headers, including a Content Security Policy that only allows our own scripts, Google Sign-In, Google Fonts and our S3 photos.
+`vercel.json` also sets security headers, including a Content Security Policy that only allows our own scripts and fonts, Google Sign-In and our S3 photos.
 
 To restore a backup: download the archive from S3, then run `mongorestore --uri "<connection string>" --gzip --archive=snipslot-<date>.archive.gz --drop`.
