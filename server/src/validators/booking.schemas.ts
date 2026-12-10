@@ -68,5 +68,12 @@ export const waitlistJoinSchema = z.object({
 });
 
 export type ReviewInput = z.infer<typeof reviewSchema>;
+// the same visit every 1 to 8 weeks, up to 6 more times
+export const bookingRepeatSchema = z.object({
+  everyWeeks: z.number().int().min(1, 'At least every week').max(8, 'At most every 8 weeks'),
+  times: z.number().int().min(1, 'Repeat at least once').max(6, 'At most 6 more visits'),
+});
+
+export type BookingRepeatInput = z.infer<typeof bookingRepeatSchema>;
 export type BookingCreateInput = z.infer<typeof bookingCreateSchema>;
 export type BookingRescheduleInput = z.infer<typeof bookingRescheduleSchema>;

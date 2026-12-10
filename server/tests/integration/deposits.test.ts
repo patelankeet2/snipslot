@@ -69,6 +69,26 @@ async function paidBooking(s: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('booking with a deposit', () => {
+  it('is only taken for the first visit, not for its repeats', async () => {
+    const s = await setup();
+    const res = await s.book();
+    const repeat = (id: string) =>
+      request(app)
+        .post(`/api/bookings/${id}/repeat`)
+        .set(s.aroha.auth)
+        .send({ everyWeeks: 4, times: 2 });
+    // nothing to repeat until the first visit is paid
+    expect((await repeat(res.body.booking.id)).status).toBe(409);
+
+    pay.pay('cs_1');
+    await paidWebhook();
+    const repeated = await repeat(res.body.booking.id);
+    expect(repeated.status).toBe(201);
+    expect(repeated.body.bookings).toHaveLength(2);
+    for (const b of repeated.body.bookings) expect(b.payment).toBeUndefined();
+    expect(pay.sessions.size).toBe(1);
+  });
+
   it('holds the time and only becomes a booking once it is paid', async () => {
     const s = await setup();
     const res = await s.book();

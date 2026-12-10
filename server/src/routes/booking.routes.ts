@@ -4,6 +4,7 @@ import { validate } from '../middleware/validate';
 import { idParamSchema } from '../validators/common.schemas';
 import {
   bookingCreateSchema,
+  bookingRepeatSchema,
   bookingRescheduleSchema,
   reviewSchema,
   myBookingsQuerySchema,
@@ -19,6 +20,7 @@ import {
   myBookings,
   rescheduleBooking,
   refreshPayment,
+  repeatBooking,
   reviewBooking,
   updateBookingStatus,
   editReview,
@@ -37,6 +39,13 @@ router.post('/', requireShopCustomer, validate({ body: bookingCreateSchema }), c
 // the service layer checks the booking belongs to the customer (or the user is the owner)
 router.get('/:id', validate({ params: idParamSchema }), getBooking);
 router.get('/:id/calendar.ics', validate({ params: idParamSchema }), getCalendarFile);
+// the same visit again every few weeks
+router.post(
+  '/:id/repeat',
+  requireShopCustomer,
+  validate({ params: idParamSchema, body: bookingRepeatSchema }),
+  repeatBooking,
+);
 router.put(
   '/:id',
   validate({ params: idParamSchema, body: bookingRescheduleSchema }),

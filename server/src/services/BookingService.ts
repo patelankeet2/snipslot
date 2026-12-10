@@ -8,6 +8,7 @@ import type { BookingDoc } from '../models/Booking';
 import type { ShopDoc } from '../models/Shop';
 import type {
   BookingCreateInput,
+  BookingRepeatInput,
   BookingRescheduleInput,
   ReviewInput,
 } from '../validators/booking.schemas';
@@ -133,6 +134,60 @@ export class BookingService {
   // ---------- customer actions ----------
 
   async create(shop: ShopDoc, customerId: string, input: BookingCreateInput) {
+    const { detailed, payment } = await this.book(shop, customerId, input, true);
+    // with a deposit, the booking is only announced once it has been paid
+    if (payment) {
+      return { booking: detailed, checkoutUrl: await this.deposits.startCheckout(detailed) };
+    }
+    // let listeners (eg push to the owner) react without the booking code knowing about them
+    bookingEvents.emit('booking.created', toEventData(detailed, 'customer'));
+    return { booking: detailed };
+  }
+
+  // The same visit again every few weeks. Each one goes through every normal check;
+  // a time that is not free is skipped and reported, never double booked.
+  // Only the first visit took a deposit, so these ask for none.
+  async repeat(shop: ShopDoc, id: string, actor: Actor, input: BookingRepeatInput) {
+    const original = await this.findOwned(shop, id, actor);
+    if (original.status !== 'booked' || original.payment?.status === 'pending') {
+      throw AppError.conflict('Only a confirmed booking can be repeated');
+    }
+    // same time of day on the shop's clock, also across a daylight saving change
+    const first = DateTime.fromJSDate(original.start).setZone(shop.timezone);
+    const made: BookingDoc[] = [];
+    const skipped: { start: Date; reason: string }[] = [];
+
+    for (let i = 1; i <= input.times; i++) {
+      const start = first.plus({ weeks: i * input.everyWeeks });
+      try {
+        const { detailed } = await this.book(
+          shop,
+          actor.id,
+          {
+            serviceId: String(original.service),
+            barberId: String(original.barber),
+            start: start.toISO()!,
+            notes: original.notes,
+          },
+          false,
+        );
+        bookingEvents.emit('booking.created', toEventData(detailed, 'customer'));
+        made.push(detailed);
+      } catch (err) {
+        if (!(err instanceof AppError)) throw err;
+        skipped.push({ start: start.toJSDate(), reason: err.message });
+      }
+    }
+    return { made, skipped };
+  }
+
+  // Claims the time and writes the booking. Shared by a new booking and its repeats.
+  private async book(
+    shop: ShopDoc,
+    customerId: string,
+    input: BookingCreateInput,
+    withDeposit: boolean,
+  ) {
     const { service, barber, start, end } = await this.claimSlot(
       shop,
       input.serviceId,
@@ -140,7 +195,9 @@ export class BookingService {
       input.start,
     );
 
-    const payment = await this.deposits.newPayment(shop, service.price, start);
+    const payment = withDeposit
+      ? await this.deposits.newPayment(shop, service.price, start)
+      : undefined;
     if (payment) await this.deposits.assertMayHold(customerId);
 
     const booking = await this.writeWithBarberHeld(barber.id, start, end, async (session) => {
@@ -162,14 +219,7 @@ export class BookingService {
         session,
       );
     });
-    const detailed = await this.withDetails(booking);
-    // with a deposit, the booking is only announced once it has been paid
-    if (payment) {
-      return { booking: detailed, checkoutUrl: await this.deposits.startCheckout(detailed) };
-    }
-    // let listeners (eg push to the owner) react without the booking code knowing about them
-    bookingEvents.emit('booking.created', toEventData(detailed, 'customer'));
-    return { booking: detailed };
+    return { detailed: await this.withDetails(booking), payment };
   }
 
   listForCustomer(shop: ShopDoc, customerId: string, scope: 'upcoming' | 'past') {

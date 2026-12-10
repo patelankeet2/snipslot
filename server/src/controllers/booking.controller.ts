@@ -25,6 +25,11 @@ export async function reviewBooking(req: Request, res: Response) {
   res.status(201).json({ booking });
 }
 
+export async function repeatBooking(req: Request, res: Response) {
+  const { made, skipped } = await bookingService.repeat(req.shop!, id(req), actor(req), req.body);
+  res.status(201).json({ bookings: made, skipped });
+}
+
 export async function refreshPayment(req: Request, res: Response) {
   const booking = await bookingService.refreshPayment(req.shop!, id(req), actor(req));
   res.json({ booking });
