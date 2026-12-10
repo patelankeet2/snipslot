@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useShops } from '../../hooks/useShops';
 import { PageHeader } from '../../components/PageHeader';
 import { EmptyState } from '../../components/EmptyState';
@@ -9,6 +9,7 @@ import { PersonPhoto } from '../../components/PersonPhoto';
 import { DateStrip } from '../../components/booking/DateStrip';
 import { SlotGrid } from '../../components/booking/SlotGrid';
 import { ReviewsPanel } from '../../components/booking/ReviewsPanel';
+import { RepeatForm } from '../../components/booking/RepeatForm';
 import { Modal } from '../../components/Modal';
 import { barbersApi, servicesApi, settingsApi } from '../../api/catalog';
 import { bookingsApi, type MyBooking, type Slot } from '../../api/bookings';
@@ -24,6 +25,7 @@ import {
   formatWorkingDays,
 } from '../../utils/format';
 import { depositFor } from '../../utils/deposit';
+import { calendarLinks } from '../../utils/calendarLinks';
 import type { Barber, Service } from '../../types';
 
 const STEPS = ['Service', 'Barber', 'Time', 'Confirm'];
@@ -36,6 +38,12 @@ export default function BookPage() {
     Promise.all([servicesApi.list(), barbersApi.list(), settingsApi.get()]),
   );
   const { notify } = useToast();
+  // "Book again" arrives with the service and barber of an earlier visit
+  const [params] = useSearchParams();
+  const [preset, setPreset] = useState(() => ({
+    service: params.get('service'),
+    barber: params.get('barber'),
+  }));
 
   const [step, setStep] = useState(0);
   const [service, setService] = useState<Service | null>(null);
@@ -46,6 +54,7 @@ export default function BookPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<MyBooking | null>(null);
+  const [repeating, setRepeating] = useState(false);
   // the reviews being read: the whole shop, or one barber
   const [reading, setReading] = useState<{ title: string; barberId?: string } | null>(null);
   const shopRating = shops.find((s) => s.slug === slug)?.rating;
@@ -53,6 +62,18 @@ export default function BookPage() {
   if (catalog.loading && !catalog.data) return <Spinner label="Loading the menu" />;
   if (catalog.error && !catalog.data) return <p className="notice">{catalog.error}</p>;
   const [services, barbers, settings] = catalog.data!;
+
+  // pick them once the menu is here; a service or barber that is gone is simply not picked
+  if (preset.service) {
+    const s = services.find((x) => x.id === preset.service);
+    const b = barbers.find((x) => x.id === preset.barber);
+    setPreset({ service: null, barber: null });
+    if (s) {
+      setService(s);
+      setBarber(b ?? null);
+      setStep(b ? 2 : 1);
+    }
+  }
 
   if (services.length === 0 || barbers.length === 0) {
     return (
@@ -114,6 +135,7 @@ export default function BookPage() {
 
   const startOver = () => {
     setConfirmed(null);
+    setRepeating(false);
     setService(null);
     setBarber(null);
     setDate(null);
@@ -124,6 +146,10 @@ export default function BookPage() {
 
   // ---------- success screen ----------
   if (confirmed) {
+    // the shop is not part of a new booking's answer, but the calendar and repeats use it
+    const thisShop = shops.find((s) => s.slug === slug);
+    const booked: MyBooking = { ...confirmed, shop: confirmed.shop ?? thisShop };
+    const links = calendarLinks(booked);
     return (
       <section className="page narrow">
         <div className="card success-card">
@@ -137,6 +163,41 @@ export default function BookPage() {
           <p className="success-when">
             {formatShortDate(confirmed.start)} at {formatTime(confirmed.start)}
           </p>
+          <div className="calendar-links">
+            <a
+              className="btn btn-ghost btn-sm"
+              href={links.google}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Add to Google Calendar
+            </a>
+            <a
+              className="btn btn-ghost btn-sm"
+              href={links.outlook}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Add to Outlook
+            </a>
+            <a className="btn btn-ghost btn-sm" href={bookingsApi.calendarUrl(booked)} download>
+              Calendar file
+            </a>
+          </div>
+          {repeating ? (
+            <div className="repeat-box">
+              <h2 className="section-title">Book the same again</h2>
+              <RepeatForm booking={booked} />
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setRepeating(true)}
+            >
+              Book the same time every few weeks
+            </button>
+          )}
           <div className="form-actions center">
             <button type="button" className="btn btn-ghost" onClick={startOver}>
               Book another

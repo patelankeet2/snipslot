@@ -9,6 +9,7 @@ import { Icon } from '../../components/Icon';
 import { ReviewForm } from '../../components/booking/ReviewForm';
 import { WaitlistSection } from '../../components/booking/WaitlistSection';
 import { RescheduleForm } from '../../components/booking/RescheduleForm';
+import { RepeatForm } from '../../components/booking/RepeatForm';
 import { bookingsApi, type MyBooking } from '../../api/bookings';
 import { barbersApi, settingsApi } from '../../api/catalog';
 import { errorMessage } from '../../api/client';
@@ -25,6 +26,7 @@ import {
   formatTime,
 } from '../../utils/format';
 import { depositText, refundNote } from '../../utils/deposit';
+import { bookAgainPath, calendarLinks } from '../../utils/calendarLinks';
 import type { BookingStatus } from '../../types';
 
 type Tab = 'upcoming' | 'past';
@@ -64,6 +66,7 @@ export default function MyBookingsPage() {
 
   const [cancelling, setCancelling] = useState<MyBooking | null>(null);
   const [reviewing, setReviewing] = useState<MyBooking | null>(null);
+  const [repeating, setRepeating] = useState<MyBooking | null>(null);
 
   // changes made offline that have not reached the server yet, by booking id
   const outbox = useOutbox();
@@ -270,6 +273,14 @@ export default function MyBookingsPage() {
                 )}
               </div>
 
+              {tab === 'past' && b.shop && !closed(b) && (
+                <div className="item-actions">
+                  <Link className="btn btn-ghost btn-sm" to={bookAgainPath(b)}>
+                    <Icon name="calendar" size={16} /> Book again
+                  </Link>
+                </div>
+              )}
+
               {b.status === 'completed' && !closed(b) && (
                 <div className="item-actions">
                   {b.review ? (
@@ -316,6 +327,29 @@ export default function MyBookingsPage() {
                       >
                         <Icon name="plus" size={16} /> Calendar
                       </a>
+                      <a
+                        className="btn btn-ghost btn-sm"
+                        href={calendarLinks(b).google}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Google
+                      </a>
+                      <a
+                        className="btn btn-ghost btn-sm"
+                        href={calendarLinks(b).outlook}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Outlook
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setRepeating(b)}
+                      >
+                        Repeat
+                      </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
@@ -353,6 +387,21 @@ export default function MyBookingsPage() {
             onSubmit={review}
             onCancel={closeReview}
             onDelete={shownReview.review ? deleteReview : undefined}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        open={repeating !== null}
+        title="Book the same again"
+        onClose={() => setRepeating(null)}
+      >
+        {repeating && (
+          <RepeatForm
+            key={repeating.id}
+            booking={repeating}
+            onDone={(made) => made.length > 0 && reload()}
+            onCancel={() => setRepeating(null)}
           />
         )}
       </Modal>

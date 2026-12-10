@@ -2628,3 +2628,36 @@ svg {
   background: var(--danger-50);
   color: var(--danger);
 }
+
+/* ---------- repeat bookings and calendar links ---------- */
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.field-row .field {
+  flex: 1 1 140px;
+}
+
+.repeat-list {
+  margin: 4px 0 12px;
+  padding-left: 20px;
+}
+
+.repeat-list li {
+  margin: 4px 0;
+}
+
+.calendar-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.repeat-box {
+  margin-top: 16px;
+  text-align: left;
+}

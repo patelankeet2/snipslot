@@ -54,6 +54,12 @@ export const bookingsApi = {
   // With a deposit the answer holds the address of the payment page
   create: (input: NewBooking) =>
     api.post<{ booking: MyBooking; checkoutUrl?: string }>(shopPath('/bookings'), input),
+  // the same visit again every few weeks; times that are taken come back as skipped
+  repeat: (b: MyBooking, everyWeeks: number, times: number) =>
+    api.post<{ bookings: MyBooking[]; skipped: { start: string; reason: string }[] }>(
+      shopPath(`/bookings/${b.id}/repeat`, b.shop?.slug),
+      { everyWeeks, times },
+    ),
   // back from the payment page: ask the server whether it was paid
   refreshPayment: (b: MyBooking) =>
     api
