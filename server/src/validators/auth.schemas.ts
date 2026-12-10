@@ -7,3 +7,8 @@ export const googleLoginSchema = z.object({
 
 // the only thing people can change about their own account
 export const profileUpdateSchema = z.object({ emailUpdates: z.boolean() });
+
+// typed by the person, so an account is never deleted by one stray click or request
+export const accountDeleteSchema = z.object({
+  confirm: z.literal('DELETE', 'Type DELETE to confirm'),
+});

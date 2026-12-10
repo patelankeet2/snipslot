@@ -29,4 +29,16 @@ export class PushSubscriptionRepository extends BaseRepository<IPushSubscription
   deleteByEndpoint(endpoint: string) {
     return this.model.deleteOne({ endpoint });
   }
+
+  // the devices someone gets notifications on; the push address itself is of no use to them
+  devicesOf(userId: string) {
+    return this.model
+      .find({ user: new Types.ObjectId(userId) })
+      .select('userAgent createdAt')
+      .sort({ createdAt: 1 });
+  }
+
+  removeAllFor(userId: string) {
+    return this.model.deleteMany({ user: new Types.ObjectId(userId) });
+  }
 }

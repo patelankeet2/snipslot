@@ -33,4 +33,17 @@ export class CustomerNoteRepository extends BaseRepository<ICustomerNote> {
       $or: [{ customer: { $in: customers } }, { guestKey: { $in: guestKeys } }],
     });
   }
+
+  // notes shops keep about one person, by account or by the email they booked with
+  allAbout(userId: string, email: string) {
+    return this.model.find(this.about(userId, email)).populate('shopId', 'name');
+  }
+
+  removeAllAbout(userId: string, email: string) {
+    return this.model.deleteMany(this.about(userId, email));
+  }
+
+  private about(userId: string, email: string) {
+    return { $or: [{ customer: new Types.ObjectId(userId) }, { guestKey: email.toLowerCase() }] };
+  }
 }

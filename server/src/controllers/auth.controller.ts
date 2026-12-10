@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { authService } from '../container';
+import { accountService, authService } from '../container';
 import { SESSION_COOKIE, sessionCookieOptions } from '../config/cookies';
 import { logger } from '../utils/logger';
 import { AppError } from '../utils/AppError';
@@ -59,4 +59,18 @@ export function logout(_req: Request, res: Response) {
   const { maxAge: _maxAge, ...clearOptions } = sessionCookieOptions;
   res.clearCookie(SESSION_COOKIE, clearOptions);
   res.status(204).end();
+}
+
+// a copy of everything held about the person, as a file to keep
+export async function exportMe(req: Request, res: Response) {
+  const data = await accountService.export(req.user!.id);
+  const day = new Date().toISOString().slice(0, 10);
+  res.attachment(`snipslot-my-data-${day}.json`);
+  res.json(data);
+}
+
+// the account goes for good, and so does the session
+export async function deleteMe(req: Request, res: Response) {
+  await accountService.remove(req.user!.id);
+  logout(req, res);
 }

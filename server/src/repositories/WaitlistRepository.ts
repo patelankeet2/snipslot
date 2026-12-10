@@ -73,4 +73,18 @@ export class WaitlistRepository extends BaseRepository<IWaitlistEntry> {
   leaveDay(customerId: string, barberId: string, date: string) {
     return this.model.deleteMany({ customer: id(customerId), barber: id(barberId), date });
   }
+
+  // every entry, also past ones, for "download my data"
+  allFor(customerId: string) {
+    return this.model
+      .find({ customer: id(customerId) })
+      .sort({ date: 1 })
+      .populate('shopId', 'name')
+      .populate('barber', 'name')
+      .populate('service', 'name');
+  }
+
+  removeAllFor(customerId: string) {
+    return this.model.deleteMany({ customer: id(customerId) });
+  }
 }

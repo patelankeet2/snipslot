@@ -551,4 +551,29 @@ export class BookingRepository extends BaseRepository<IBooking> {
       })
       .sort({ start: 1 });
   }
+
+  // Everything booked by or for one person: their account, and phone bookings made
+  // with their email. For "download my data".
+  allAbout(userId: string, email: string) {
+    return this.model
+      .find({
+        $or: [{ customer: new Types.ObjectId(userId) }, { 'guest.key': email.toLowerCase() }],
+      })
+      .sort({ start: 1 })
+      .populate('shopId', 'name')
+      .populate('barber', 'name')
+      .populate('service', 'name');
+  }
+
+  // When someone deletes their account their past visits stay, so the shop's figures stay
+  // right, but nothing in them points to the person any more. Star ratings stay, the
+  // words they wrote go.
+  async forgetPerson(userId: string, email: string) {
+    const anonymous = {
+      $set: { guest: { name: 'Former customer' } },
+      $unset: { customer: 1, notes: 1, 'review.comment': 1 },
+    };
+    await this.model.updateMany({ customer: new Types.ObjectId(userId) }, anonymous);
+    await this.model.updateMany({ 'guest.key': email.toLowerCase() }, anonymous);
+  }
 }
