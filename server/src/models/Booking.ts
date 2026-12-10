@@ -41,7 +41,16 @@ export interface IGuest {
   name: string;
   phone?: string;
   email?: string;
+  // the email, or else the phone digits, so the same person is found again next time
+  key?: string;
 }
+
+// "021 555 0199" and "0215550199" are the same phone
+export const guestKeyOf = (guest: Pick<IGuest, 'email' | 'phone'>) => {
+  if (guest.email) return guest.email.toLowerCase();
+  const digits = guest.phone?.replace(/\D/g, '');
+  return digits && digits.length >= 6 ? `tel:${digits}` : undefined;
+};
 
 export interface IBooking {
   shopId?: Types.ObjectId;
@@ -78,6 +87,7 @@ const bookingSchema = new Schema<IBooking>(
           name: { type: String, required: true, trim: true, maxlength: 60 },
           phone: { type: String, trim: true, maxlength: 20 },
           email: { type: String, trim: true, lowercase: true, maxlength: 254 },
+          key: { type: String },
         },
         { _id: false },
       ),
@@ -153,6 +163,8 @@ bookingSchema.index(
 bookingSchema.index({ barber: 1, start: 1, end: 1 });
 // "my bookings" for a customer
 bookingSchema.index({ customer: 1, start: -1 });
+// the visits of someone the owner booked by phone, for their history
+bookingSchema.index({ shopId: 1, 'guest.key': 1, start: -1 }, { sparse: true });
 // unpaid holds and unfinished refunds
 bookingSchema.index({ 'payment.status': 1, 'payment.expiresAt': 1 }, { sparse: true });
 // average rating per barber
@@ -168,6 +180,7 @@ bookingSchema.pre('validate', function () {
   if (!this.customer === !this.guest?.name) {
     this.invalidate('customer', 'A booking needs either a customer or a guest name');
   }
+  if (this.guest) this.guest.key = guestKeyOf(this.guest);
 });
 
 // A booking always belongs to its barber's shop: filled in when missing, refused when different

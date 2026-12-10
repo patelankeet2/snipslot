@@ -27,6 +27,8 @@ import { ReminderJob } from './jobs/reminderJob';
 import { ReviewService } from './services/ReviewService';
 import { TimeOffRepository } from './repositories/TimeOffRepository';
 import { TimeOffService } from './services/TimeOffService';
+import { CustomerNoteRepository } from './repositories/CustomerNoteRepository';
+import { CustomerService } from './services/CustomerService';
 
 // Composition root: every service gets its dependencies here, in one place.
 // Controllers import from this file instead of creating things themselves.
@@ -89,6 +91,7 @@ export const timeOffService = new TimeOffService(
   bookingRepository,
   waitlistService,
 );
+export const customerService = new CustomerService(bookingRepository, new CustomerNoteRepository());
 export const shopService = new ShopService(
   shopRepository,
   userRepository,

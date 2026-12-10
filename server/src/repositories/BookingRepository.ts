@@ -265,6 +265,44 @@ export class BookingRepository extends BaseRepository<IBooking> {
       .populate('service', 'name durationMin');
   }
 
+  // One person's visits in a shop for the owner: the latest ones, and a count of
+  // each status with what the completed ones were worth. Unpaid holds are not visits.
+  async historyFor(
+    shopId: Types.ObjectId,
+    person: { customer: Types.ObjectId } | { 'guest.key': string },
+    limit = 20,
+    now = new Date(),
+  ) {
+    const match = { shopId, ...person, ...NOT_A_HOLD };
+    const [visits, totals] = await Promise.all([
+      this.model
+        .find(match)
+        .sort({ start: -1 })
+        .limit(limit)
+        .populate('barber', 'name')
+        .populate('service', 'name'),
+      this.model.aggregate<{
+        _id: IBooking['status'];
+        count: number;
+        ahead: number;
+        spent: number;
+        first: Date;
+      }>([
+        { $match: match },
+        {
+          $group: {
+            _id: '$status',
+            count: { $sum: 1 },
+            ahead: { $sum: { $cond: [{ $gt: ['$start', now] }, 1, 0] } },
+            spent: { $sum: '$priceAtBooking' },
+            first: { $min: '$start' },
+          },
+        },
+      ]),
+    ]);
+    return { visits, totals };
+  }
+
   // every booking that starts inside the window, with names filled in for display
   findForDay(shopId: Types.ObjectId, from: Date, to: Date) {
     return this.model
