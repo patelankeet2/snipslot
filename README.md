@@ -77,6 +77,8 @@ All routes are under `/api`. Signed in requests use the `snipslot_session` httpO
 | GET | `/auth/session` | anyone (returns `user: null` when signed out) |
 | GET | `/auth/me` | signed in |
 | POST | `/auth/logout` | anyone |
+| GET | `/auth/me/export` | signed in (a JSON file of everything held about them) |
+| DELETE | `/auth/me` `{ confirm: "DELETE" }` | signed in, not running a shop |
 | GET | `/services`, `/services/:id` | signed in |
 | POST, PUT, DELETE | `/services`, `/services/:id` | owner |
 | GET | `/barbers`, `/barbers/:id` | signed in |
@@ -171,9 +173,18 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 ## Customer history and notes
 
 - On the Schedule the owner taps a customer's name to see their visits at this shop, how many were no shows or cancelled, what the completed ones came to, and when they first booked.
-- The owner can keep one private note per person, eg "number 2 fade, short on top". It shows on every one of their bookings on the Schedule, so whoever is cutting sees it. Customers never see it, and it has no customer facing route at all.
+- The owner can keep one private note per person, eg "number 2 fade, short on top". It shows on every one of their bookings on the Schedule, so whoever is cutting sees it. Customers do not see it in the app, but it is in the file they get from Download my data, as the Privacy Act gives them the right to see it. The form says so.
 - A guest from a phone booking is recognised again by their email, or else by their phone number however it was typed. A guest with only a name has no history or note, as there is no way to tell them apart.
 - Everything is reached through one of the person's bookings, so there is no list of everyone's details to leak. Another shop's owner gets "not found".
+
+## Your data and deleting your account
+
+New Zealand's Privacy Act gives people the right to see what is held about them. Both of these are on the Profile page.
+
+- Download my data gives a JSON file: the profile, every booking in every shop (also phone bookings the shop made with their email), reviews and replies, waitlist entries, the devices that get notifications, and the notes shops keep about them. Push addresses are left out, as they are keys to a device rather than information about the person.
+- Delete my account asks the person to type DELETE. Upcoming bookings are cancelled the normal way, so the shop is told and the usual deposit rule applies. Past visits stay so the shop's revenue and no show figures stay right, but they become "Former customer": no account, no booking notes, and reviews keep their stars without the words. Waitlist entries, devices and shop notes about them are removed, then the account itself, and the session cookie is cleared.
+- Someone who runs a shop cannot delete their account until the shop is closed or handed over, so a shop is never left without an owner.
+- Backups made before the deletion still hold the old data until they expire from the backup bucket.
 
 ## Booking again
 
