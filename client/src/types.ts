@@ -86,9 +86,18 @@ export interface Payment {
 export type BookingStatus = 'booked' | 'cancelled' | 'completed' | 'no_show';
 
 // bookings come back with the related records filled in
+// someone the owner booked on the phone or at the door; they have no account
+export interface Guest {
+  name: string;
+  phone?: string;
+  email?: string;
+}
+
 export interface Booking {
   id: string;
-  customer: Pick<User, 'id' | 'name' | 'email' | 'picture'>;
+  // a booking has either a customer with an account or a guest
+  customer?: Pick<User, 'id' | 'name' | 'email' | 'picture'>;
+  guest?: Guest;
   barber: Pick<Barber, 'id' | 'name'>;
   service: Pick<Service, 'id' | 'name' | 'durationMin'>;
   start: string;

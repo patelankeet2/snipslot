@@ -6,6 +6,7 @@ import { useLoader } from '../../hooks/useLoader';
 import { useToast } from '../../hooks/useToast';
 import { formatShortDate, formatTime, todayInShop } from '../../utils/format';
 import { timeOffLabel } from '../../utils/timeOff';
+import { bookingName } from '../../utils/bookingName';
 import type { Barber, Booking } from '../../types';
 
 // Holidays, sick days and days the shop is closed. Customers just see no times then.
@@ -102,7 +103,7 @@ export function TimeOffCard({ barbers }: { barbers: Barber[] }) {
           <ul className="repeat-list">
             {clashes.map((b) => (
               <li key={b.id}>
-                {formatShortDate(b.start)} {formatTime(b.start)}, {b.customer.name} with{' '}
+                {formatShortDate(b.start)} {formatTime(b.start)}, {bookingName(b)} with{' '}
                 {b.barber.name}
               </li>
             ))}

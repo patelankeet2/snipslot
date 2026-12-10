@@ -3,12 +3,16 @@ import { PageHeader } from '../../components/PageHeader';
 import { EmptyState } from '../../components/EmptyState';
 import { Spinner } from '../../components/Spinner';
 import { Icon } from '../../components/Icon';
+import { Modal } from '../../components/Modal';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { GuestBookingForm } from '../../components/owner/GuestBookingForm';
 import { scheduleApi } from '../../api/catalog';
 import { errorMessage } from '../../api/client';
 import { useLoader } from '../../hooks/useLoader';
 import { useToast } from '../../hooks/useToast';
 import { formatLongDate, formatPrice, formatTime, shiftDay, todayInShop } from '../../utils/format';
 import { depositText } from '../../utils/deposit';
+import { bookingName } from '../../utils/bookingName';
 import type { Booking, BookingStatus } from '../../types';
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
@@ -23,8 +27,13 @@ export default function SchedulePage() {
   const [date, setDate] = useState(today);
   const { notify } = useToast();
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [cancelling, setCancelling] = useState<Booking | null>(null);
 
-  const { data, setData, loading, error } = useLoader(() => scheduleApi.forDay(date), [date]);
+  const { data, setData, loading, error, reload } = useLoader(
+    () => scheduleApi.forDay(date),
+    [date],
+  );
   const bookings = data?.bookings ?? [];
 
   const counts = {
@@ -33,20 +42,34 @@ export default function SchedulePage() {
     noShow: bookings.filter((b) => b.status === 'no_show').length,
   };
 
+  const replace = (updated: Booking) =>
+    setData((d) =>
+      d ? { ...d, bookings: d.bookings.map((b) => (b.id === updated.id ? updated : b)) } : d,
+    );
+
   const setStatus = async (booking: Booking, status: 'completed' | 'no_show') => {
     setUpdatingId(booking.id);
     try {
-      const updated = await scheduleApi.setStatus(booking.id, status);
-      setData((d) =>
-        d ? { ...d, bookings: d.bookings.map((b) => (b.id === updated.id ? updated : b)) } : d,
-      );
-      notify(`${booking.customer.name} marked as ${STATUS_LABEL[status].toLowerCase()}`);
+      replace(await scheduleApi.setStatus(booking.id, status));
+      notify(`${bookingName(booking)} marked as ${STATUS_LABEL[status].toLowerCase()}`);
     } catch (err) {
       notify(errorMessage(err), 'error');
     } finally {
       setUpdatingId(null);
     }
   };
+
+  const cancel = async (booking: Booking) => {
+    try {
+      replace(await scheduleApi.cancel(booking.id));
+      notify(`Booking for ${bookingName(booking)} cancelled`);
+    } catch (err) {
+      notify(errorMessage(err), 'error');
+    }
+  };
+
+  // a booking still ahead can be cancelled; from today back it can be marked done
+  const upcoming = (b: Booking) => new Date(b.start) > new Date();
 
   return (
     <section className="page">
@@ -88,6 +111,13 @@ export default function SchedulePage() {
         )}
       </div>
 
+      <div className="schedule-actions">
+        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={16} /> Add booking
+        </button>
+        <span className="muted small">For someone who rang or walked in</span>
+      </div>
+
       <div className="stats">
         <div className="stat">
           <span className="stat-value">{counts.total}</span>
@@ -110,7 +140,7 @@ export default function SchedulePage() {
         <EmptyState
           icon="calendar"
           title="Nothing booked"
-          text="No appointments on this day yet. New bookings appear here as customers make them."
+          text="No appointments on this day yet. Online bookings appear here, and you can add one for someone who rang or walked in."
         />
       )}
 
@@ -125,12 +155,18 @@ export default function SchedulePage() {
 
               <div className="booking-info">
                 <div className="item-title">
-                  <h2>{b.customer.name}</h2>
+                  <h2>{bookingName(b)}</h2>
                   <span className={`badge status-badge-${b.status}`}>{STATUS_LABEL[b.status]}</span>
+                  {b.guest && <span className="badge">Phone or walk in</span>}
                 </div>
                 <p className="muted">
                   {b.service.name} with {b.barber.name} · {formatPrice(b.priceAtBooking)}
                 </p>
+                {b.guest?.phone && (
+                  <p className="muted small">
+                    <a href={`tel:${b.guest.phone.replace(/[^\d+]/g, '')}`}>{b.guest.phone}</a>
+                  </p>
+                )}
                 {depositText(b) && b.payment?.status !== 'pending' && (
                   <p className="muted small">{depositText(b)}</p>
                 )}
@@ -140,7 +176,19 @@ export default function SchedulePage() {
               {b.payment?.status === 'pending' && b.status === 'booked' && (
                 <span className="badge status-badge-no_show">Awaiting deposit</span>
               )}
-              {b.status === 'booked' && b.payment?.status !== 'pending' && (
+              {b.status === 'booked' && upcoming(b) && (
+                <div className="item-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setCancelling(b)}
+                    aria-label={`Cancel booking for ${bookingName(b)} at ${formatTime(b.start)}`}
+                  >
+                    <Icon name="close" size={16} /> Cancel
+                  </button>
+                </div>
+              )}
+              {b.status === 'booked' && date <= today && b.payment?.status !== 'pending' && (
                 <div className="item-actions">
                   <button
                     type="button"
@@ -164,6 +212,34 @@ export default function SchedulePage() {
           ))}
         </ol>
       )}
+
+      <Modal open={adding} title="Add a booking" onClose={() => setAdding(false)}>
+        {adding && (
+          <GuestBookingForm
+            date={date}
+            onCancel={() => setAdding(false)}
+            onDone={(booking) => {
+              setAdding(false);
+              notify(`Booked ${bookingName(booking)} at ${formatTime(booking.start)}`);
+              reload();
+            }}
+          />
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={cancelling !== null}
+        title="Cancel this booking?"
+        message={
+          cancelling
+            ? `${bookingName(cancelling)}, ${cancelling.service.name} at ${formatTime(cancelling.start)}. They are told about it, and any deposit is refunded.`
+            : ''
+        }
+        confirmLabel="Cancel booking"
+        danger
+        onConfirm={() => (cancelling ? cancel(cancelling) : undefined)}
+        onClose={() => setCancelling(null)}
+      />
     </section>
   );
 }

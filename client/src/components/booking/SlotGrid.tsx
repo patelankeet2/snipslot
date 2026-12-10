@@ -13,6 +13,8 @@ interface Props {
   excludeBookingId?: string;
   // the booking's own shop when moving it from My bookings
   shop?: string;
+  // the owner booking for someone else has no use for the waitlist
+  noWaitlist?: boolean;
 }
 
 // Free start times for the chosen day, grouped into morning / afternoon / evening
@@ -24,6 +26,7 @@ export function SlotGrid({
   onSelect,
   excludeBookingId,
   shop,
+  noWaitlist,
 }: Props) {
   const { data, loading, error } = useLoader(
     () => bookingsApi.slots({ serviceId, barberId, date, excludeBookingId }, shop),
@@ -43,7 +46,7 @@ export function SlotGrid({
   }
   if (!slots || slots.length === 0) {
     // today may simply be over, and someone moving a booking already has a time
-    if (date === todayInShop() || excludeBookingId) {
+    if (date === todayInShop() || excludeBookingId || noWaitlist) {
       return <p className="empty-inline">No free times on this day. Try another day.</p>;
     }
     return <WaitlistJoin key={date} serviceId={serviceId} barberId={barberId} date={date} />;

@@ -2690,3 +2690,16 @@ svg {
   width: 18px;
   height: 18px;
 }
+
+/* owner adds a booking for someone who rang or walked in */
+.schedule-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.guest-form .slot-groups {
+  margin: 4px 0 12px;
+}

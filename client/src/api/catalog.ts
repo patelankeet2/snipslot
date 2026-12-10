@@ -66,7 +66,23 @@ export const settingsApi = {
       .then((r) => r.settings),
 };
 
+export interface GuestBookingInput {
+  serviceId: string;
+  barberId: string;
+  start: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  notes?: string;
+}
+
 export const scheduleApi = {
+  // someone who rang or walked in; they need no account
+  addGuest: (input: GuestBookingInput) =>
+    api.post<{ booking: Booking }>(shopPath('/bookings/guest'), input).then((r) => r.booking),
+  // the customer is told and gets any deposit back
+  cancel: (id: string) =>
+    api.delete<{ booking: Booking }>(shopPath(`/bookings/${id}`)).then((r) => r.booking),
   forDay: (date: string) =>
     api.get<{ date: string; timezone: string; bookings: Booking[] }>(
       shopPath(`/bookings/schedule?date=${encodeURIComponent(date)}`),
