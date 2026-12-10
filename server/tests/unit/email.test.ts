@@ -35,6 +35,21 @@ describe('EmailFactory', () => {
     expect(email.attachment?.content).toContain('LOCATION:SnipSlot Barbers');
   });
 
+  it('links to Google Calendar and Outlook for new and moved bookings only', () => {
+    const email = factory.create('booking.created', data, shop);
+    const google = new URL(email.text.match(/Google Calendar: (\S+)/)![1]);
+    expect(google.searchParams.get('dates')).toBe('20300107T210000Z/20300107T214500Z');
+    expect(google.searchParams.get('text')).toBe('Skin Fade with Jordan');
+    expect(google.searchParams.get('location')).toBe('SnipSlot Barbers');
+    const outlook = new URL(email.text.match(/Outlook: (\S+)/)![1]);
+    expect(outlook.searchParams.get('startdt')).toBe('2030-01-07T21:00:00.000Z');
+    expect(email.html).toContain('Google Calendar</a>');
+
+    expect(factory.create('booking.rescheduled', data, shop).text).toContain('Add to Outlook');
+    expect(factory.create('booking.cancelled', data, shop).text).not.toContain('Add to');
+    expect(factory.create('booking.reminder', data, shop).text).not.toContain('Add to');
+  });
+
   it('writes the time in the time zone of the shop', () => {
     const perth = { ...shop, name: 'West Cuts', timezone: 'Australia/Perth' };
     expect(factory.create('booking.created', data, perth).text).toContain(

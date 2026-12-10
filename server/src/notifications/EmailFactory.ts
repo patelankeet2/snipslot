@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import type { BookingEventData, MessageEventName, ShopInfo } from '../events/bookingEvents';
-import { buildCalendarFile } from '../utils/calendar';
+import { buildCalendarFile, calendarLinks } from '../utils/calendar';
 
 export interface EmailContent {
   subject: string;
@@ -92,15 +92,20 @@ export class EmailFactory {
     shop: ShopInfo,
     withCalendar: boolean,
   ): EmailContent {
+    const event = { ...data, location: shop.name };
+    const links = withCalendar ? calendarLinks(event, this.appUrl) : undefined;
     return {
-      ...this.layout(subject, message, data.customerName, {
-        text: 'See your bookings',
-        path: '/bookings',
-      }),
+      ...this.layout(
+        subject,
+        message,
+        data.customerName,
+        { text: 'See your bookings', path: '/bookings' },
+        links,
+      ),
       ...(withCalendar && {
         attachment: {
           name: 'snipslot-booking.ics',
-          content: buildCalendarFile({ ...data, location: shop.name }, this.appUrl),
+          content: buildCalendarFile(event, this.appUrl),
         },
       }),
     };
@@ -111,21 +116,32 @@ export class EmailFactory {
     message: string,
     name: string,
     button: { text: string; path: string },
+    calendar?: { google: string; outlook: string },
   ): EmailContent {
     const hello = `Hi ${name},`;
     const link = `${this.appUrl}${button.path}`;
     const profile = `${this.appUrl}/profile`;
+    const calendarText = calendar
+      ? [`Add to Google Calendar: ${calendar.google}`, `Add to Outlook: ${calendar.outlook}`]
+      : [];
+    const calendarHtml = calendar
+      ? `\n  <p style="font-size:14px">Add it to <a href="${escapeHtml(calendar.google)}">Google Calendar</a> or <a href="${escapeHtml(calendar.outlook)}">Outlook</a>, or open the attached file.</p>`
+      : '';
 
     return {
       subject,
-      text: [hello, message, `${button.text}: ${link}`, `Turn these emails off: ${profile}`].join(
-        '\n\n',
-      ),
+      text: [
+        hello,
+        message,
+        `${button.text}: ${link}`,
+        ...calendarText,
+        `Turn these emails off: ${profile}`,
+      ].join('\n\n'),
       html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#1b1b1f">
   <h1 style="font-size:22px;color:#1d3557">${escapeHtml(subject)}</h1>
   <p>${escapeHtml(hello)}</p>
   <p style="font-size:16px">${escapeHtml(message)}</p>
-  <p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#1d3557;color:#ffffff;text-decoration:none;border-radius:8px">${button.text}</a></p>
+  <p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#1d3557;color:#ffffff;text-decoration:none;border-radius:8px">${button.text}</a></p>${calendarHtml}
   <p style="font-size:13px;color:#475569">You can turn these emails off on your <a href="${profile}">profile</a>.</p>
 </div>`,
     };

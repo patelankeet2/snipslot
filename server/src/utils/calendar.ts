@@ -31,6 +31,33 @@ function fold(line: string) {
   return [...parts, current].join('\r\n ');
 }
 
+// One click links that open a new event in Google Calendar or Outlook, already filled in.
+// Some phones and webmail cannot open the .ics file, these work in any browser.
+export function calendarLinks(event: CalendarEvent, appUrl: string) {
+  const title = `${event.serviceName} with ${event.barberName}`;
+  const details = `Change or cancel: ${appUrl}/bookings`;
+  const google = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: title,
+    dates: `${utc(event.start)}/${utc(event.end)}`,
+    details,
+    ...(event.location && { location: event.location }),
+  });
+  const outlook = new URLSearchParams({
+    path: '/calendar/action/compose',
+    rru: 'addevent',
+    subject: title,
+    startdt: event.start.toISOString(),
+    enddt: event.end.toISOString(),
+    body: details,
+    ...(event.location && { location: event.location }),
+  });
+  return {
+    google: `https://calendar.google.com/calendar/render?${google}`,
+    outlook: `https://outlook.live.com/calendar/0/deeplink/compose?${outlook}`,
+  };
+}
+
 export function buildCalendarFile(event: CalendarEvent, appUrl: string) {
   return (
     [
