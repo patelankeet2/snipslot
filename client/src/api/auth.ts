@@ -1,4 +1,5 @@
 import { api } from './client';
+import { config } from '../config';
 import type { User } from '../types';
 
 export const authApi = {
@@ -10,4 +11,8 @@ export const authApi = {
   updateMe: (changes: Pick<User, 'emailUpdates'>) =>
     api.patch<{ user: User }>('/auth/me', changes).then((r) => r.user),
   logout: () => api.post<void>('/auth/logout'),
+  // a file with everything held about the person; the server sends it as a download
+  exportUrl: () => `${config.apiBase}/api/auth/me/export`,
+  // for good; the word is the person's own confirmation
+  deleteMe: () => api.delete<void>('/auth/me', { confirm: 'DELETE' }),
 };

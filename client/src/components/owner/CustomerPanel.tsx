@@ -87,15 +87,20 @@ export function CustomerPanel({ bookingId, onNoteSaved }: Props) {
 
       {data.canKeepNote ? (
         <form className="form" onSubmit={save}>
-          <label htmlFor="customer-note">Private note (only the shop sees it)</label>
+          <label htmlFor="customer-note">Private note</label>
           <textarea
             id="customer-note"
             rows={3}
             maxLength={500}
             value={text}
             placeholder="eg number 2 fade, likes it short on top"
+            aria-describedby="customer-note-hint"
             onChange={(e) => setNote(e.target.value)}
           />
+          <p className="field-hint" id="customer-note-hint">
+            Not shown to them in the app, but included if they download their data, as the Privacy
+            Act allows. Write it as you would say it to their face.
+          </p>
           <div className="item-actions">
             <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
               {saving ? 'Saving…' : 'Save note'}

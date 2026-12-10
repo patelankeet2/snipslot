@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import { InstallCard } from '../components/InstallCard';
 import { NotificationsCard } from '../components/NotificationsCard';
 import { EmailCard } from '../components/EmailCard';
+import { AccountDataCard } from '../components/AccountDataCard';
 import { useAuth } from '../hooks/useAuth';
 import { useShops } from '../hooks/useShops';
 import { Link } from 'react-router-dom';
@@ -64,6 +65,8 @@ export default function ProfilePage() {
       <EmailCard />
 
       <InstallCard />
+
+      <AccountDataCard />
 
       <button
         type="button"
