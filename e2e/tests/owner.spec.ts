@@ -1,4 +1,4 @@
-import { addBookingToday, book, expect, test } from './fixtures';
+import { addBookingToday, book, expect, pickDay, test } from './fixtures';
 
 test('a new service shows up for customers', async ({ openAs }) => {
   const owner = await openAs('owner');
@@ -53,4 +53,45 @@ test('the owner marks an appointment as completed', async ({ openAs, shop }) => 
   // the chart can be read with the keyboard alone
   await owner.getByRole('group', { name: /Revenue chart/ }).press('ArrowLeft');
   await expect(owner.getByText('1 appointment', { exact: true })).toBeVisible();
+});
+
+// the last weekday in the 14 day strip, on the shop's clock (Jordan works Monday to Friday)
+function lastWeekdayInStrip() {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(
+    new Date(),
+  );
+  for (let i = 13; i >= 0; i--) {
+    const day = new Date(`${today}T12:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + i);
+    if (day.getUTCDay() >= 1 && day.getUTCDay() <= 5) return day.toISOString().slice(0, 10);
+  }
+  throw new Error('no weekday');
+}
+
+test('a barber on holiday has no times for customers', async ({ openAs }) => {
+  const day = lastWeekdayInStrip();
+  const owner = await openAs('owner');
+  await owner.goto('/s/snipslot/owner/barbers');
+  await owner.getByLabel('Who').selectOption({ label: 'Jordan' });
+  await owner.getByLabel('First day').fill(day);
+  await owner.getByLabel('Last day').fill(day);
+  await owner.getByLabel(/Reason/).fill('Holiday');
+  await owner.getByRole('button', { name: 'Add time off' }).click();
+  await expect(owner.getByText('Time off saved')).toBeVisible();
+  await expect(owner.locator('.time-off-list')).toContainText('Jordan');
+
+  const page = await openAs('aroha');
+  await page.getByRole('button', { name: /Skin Fade/ }).click();
+  await page.getByRole('button', { name: /Jordan/ }).click();
+  await pickDay(page);
+  await expect(page.getByText(/the barber is away or the shop is closed/)).toBeVisible();
+
+  // taking it away again opens the times up
+  await owner.getByRole('button', { name: /Remove time off: Jordan/ }).click();
+  await expect(owner.getByText(/those times can be booked again/)).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /Skin Fade/ }).click();
+  await page.getByRole('button', { name: /Jordan/ }).click();
+  await pickDay(page);
+  await expect(page.getByRole('radio', { name: '10:00 am', exact: true })).toBeVisible();
 });
