@@ -1,0 +1,106 @@
+name: Uptime check
+
+# Checks the live API every 30 minutes and opens a GitHub issue when it is down,
+# which GitHub emails to the repo owner. The issue closes itself once the API is back.
+# It also opens an issue when the nightly backup has not succeeded for two days.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  actions: read
+
+# never two checks at once, so one outage gives one issue
+concurrency: uptime
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the API twice before calling it down
+        id: health
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "API_URL is not set yet, skipping"
+            echo "state=skip" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # a sleeping free instance can take a minute to wake up
+          check() {
+            curl --fail --silent --show-error --max-time 90 "$API_URL/api/health" | grep -q '"status":"ok"'
+          }
+          if check; then
+            echo "state=up" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "First check failed, trying again in 5 minutes"
+          sleep 300
+          if check; then echo "state=up"; else echo "state=down"; fi >> "$GITHUB_OUTPUT"
+
+      - name: Open or close the alerts
+        if: steps.health.outputs.state != 'skip'
+        uses: actions/github-script@v8
+        env:
+          STATE: ${{ steps.health.outputs.state }}
+        with:
+          script: |
+            const repo = context.repo;
+            const run = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`;
+            const now = new Date().toISOString();
+
+            // one open issue per kind of problem, found by its label
+            async function alert(label, problem, title, body, fixedNote) {
+              const { data: open } = await github.rest.issues.listForRepo({
+                ...repo,
+                state: 'open',
+                labels: label,
+              });
+              if (problem && open.length === 0) {
+                await github.rest.issues.create({ ...repo, title, body, labels: [label] });
+                core.warning(title);
+              }
+              if (!problem) {
+                for (const issue of open) {
+                  await github.rest.issues.createComment({
+                    ...repo,
+                    issue_number: issue.number,
+                    body: `${fixedNote} (${now}).`,
+                  });
+                  await github.rest.issues.update({ ...repo, issue_number: issue.number, state: 'closed' });
+                }
+              }
+            }
+
+            await alert(
+              'uptime',
+              process.env.STATE === 'down',
+              'The live API is not answering',
+              `The health check failed twice, 5 minutes apart, at ${now}.\n\n` +
+                `Check the Render dashboard and its logs. Details: ${run}\n\n` +
+                'This issue closes itself when the API answers again.',
+              'The API is answering again',
+            );
+
+            // the newest backup that worked; GitHub starts scheduled runs late, so allow two days
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              ...repo,
+              workflow_id: 'backup.yml',
+              status: 'success',
+              per_page: 1,
+            });
+            const last = data.workflow_runs[0];
+            const hours = last ? (Date.now() - Date.parse(last.created_at)) / 36e5 : Infinity;
+            await alert(
+              'backup',
+              hours > 48,
+              'The nightly backup has not worked for two days',
+              `The last successful backup was ${last ? last.created_at : 'never'}.\n\n` +
+                'Open the "Nightly database backup" workflow, check its log and run it by hand. ' +
+                'See docs/backups.md.',
+              'A backup has worked again',
+            );

@@ -72,6 +72,7 @@ All routes are under `/api`. Signed in requests use the `snipslot_session` httpO
 | Method | Route | Who |
 | --- | --- | --- |
 | GET | `/health` | anyone |
+| POST | `/client-errors` | anyone (crash reports from the app, rate limited) |
 | POST | `/auth/google` | anyone (Google ID token in, session cookie out) |
 | GET | `/auth/session` | anyone (returns `user: null` when signed out) |
 | GET | `/auth/me` | signed in |
@@ -214,6 +215,12 @@ Open the `snipslot` folder in VS Code and use the Run and Debug panel. `.vscode/
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs lint, type checks, tests with coverage and a production build for both the server and the client on every push and pull request.
+
+## Monitoring
+
+- **Uptime:** `.github/workflows/uptime.yml` checks `/api/health` every 30 minutes. When it fails twice, 5 minutes apart, it opens a GitHub issue labelled `uptime`, which GitHub emails to the repo owner. The issue closes itself when the API answers again. It needs the `API_URL` repository variable, the same one the reminder workflow uses.
+- **Crashes in the app:** a crash on any page shows a "Something went wrong" message with a Reload button instead of a blank screen, and is sent to `POST /api/client-errors`. Errors outside React (timers, promises) are sent too. They appear in the Render logs as `Client render: ...` or `Client error: ...`. No user id, IP or query string is logged, and the server removes emails, tokens and long numbers from the text. Each page load sends at most 5 reports.
+- **Backups:** see [docs/backups.md](docs/backups.md) for how the nightly backup works, how to check it and how to restore. The uptime workflow also opens an issue labelled `backup` when no backup has worked for two days.
 
 ## Deployment
 
