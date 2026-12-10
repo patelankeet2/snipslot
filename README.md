@@ -2,7 +2,47 @@
 
 [![CI](https://github.com/patelankeet2/snipslot/actions/workflows/ci.yml/badge.svg)](https://github.com/patelankeet2/snipslot/actions/workflows/ci.yml)
 
-SnipSlot is a barber and salon booking Progressive Web App for a single shop. Customers sign in with Google, pick a service, a barber and a free time slot, and manage their bookings from their phone, even on a patchy connection. The owner manages services, barbers, opening hours and the daily schedule from the same app and gets a push notification whenever a booking is made or cancelled.
+SnipSlot is a barber and salon booking Progressive Web App for several shops. Customers sign in with Google, pick a service, a barber and a free time, and manage their bookings from their phone, even on a patchy connection. Each shop's owner runs services, barbers, hours, time off and the daily schedule from the same app, and hears about every change by push notification.
+
+## Features
+
+**Customers**
+- Book a service with a barber at a free time, in the shop's own time zone, with an optional deposit by card.
+- Move or cancel, also offline: the change is sent once the connection is back.
+- Book the same time again, or every 1 to 8 weeks, and add visits to Google, Outlook or any calendar.
+- Reminders by push or email, a waitlist for full days, and reviews after a visit.
+- Download all their data, or delete their account.
+
+**Shop owners**
+- A day schedule with phone and walk in bookings, cancelling, and marking visits completed or no show.
+- Each customer's visits, no shows and spend, with a private note that shows on their bookings.
+- Services, barbers with photos, opening hours, time off and closed days, deposits and the time zone.
+- A dashboard of revenue, no shows, busy hours and top services, and replies to reviews.
+
+**Running it**
+- Installable PWA with an offline copy of upcoming bookings.
+- Daily database backups to S3, an uptime check every 30 minutes, and crash reports from the app.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Phone or computer
+    PWA[React PWA<br/>service worker, IndexedDB]
+  end
+  PWA -- HTTPS /api --> Vercel[Vercel<br/>static app and /api proxy]
+  Vercel --> API[Express API on Render<br/>routes, services, repositories]
+  API --> Mongo[(MongoDB Atlas<br/>Sydney)]
+  API --> S3[(AWS S3<br/>photos)]
+  API --> Stripe[Stripe<br/>deposits]
+  API --> Brevo[Brevo<br/>email]
+  API --> Push[Web Push<br/>browser push services]
+  PWA -- sign in --> Google[Google Identity]
+  GH[GitHub Actions<br/>CI, reminders, backups, uptime] --> API
+  GH --> Backups[(S3 backup bucket<br/>kept 30 days)]
+```
+
+Inside the API a request goes route, then validation (Zod), then a service that holds the rules, then a repository that talks to MongoDB. Services announce what happened on an event bus (`booking.created`, `booking.cancelled` and so on), and listeners send the push notifications, emails and waitlist offers, so the booking code never knows about them.
 
 ## Tech stack
 
@@ -10,18 +50,34 @@ SnipSlot is a barber and salon booking Progressive Web App for a single shop. Cu
 | --- | --- |
 | Client | React, TypeScript, Vite, React Router |
 | PWA | vite-plugin-pwa (Workbox), IndexedDB |
-| API | Node.js, Express, TypeScript |
+| API | Node.js, Express, TypeScript, Zod, Luxon |
 | Database | MongoDB Atlas (AWS, Sydney) with Mongoose |
 | Auth | Google Sign-In, JWT in an httpOnly cookie |
-| Push | Web Push with VAPID keys |
+| Push and email | Web Push with VAPID keys, Brevo |
+| Payments | Stripe Checkout (test mode) |
+| Files | AWS S3 |
+| Tests | Vitest, Testing Library, Supertest, Playwright, axe |
+| Hosting | Vercel (client), Render (API), GitHub Actions |
 
 ## Project structure
 
 ```
 snipslot/
-  client/   React PWA
-  server/   Express REST API
+  client/    React PWA
+  server/    Express REST API
+  e2e/       Playwright browser tests
+  docs/      backup and restore guide
+  .github/   CI, reminder, backup and uptime workflows
 ```
+
+## Quality
+
+Checked in December 2026, before hand in:
+
+- **Lighthouse** on a production build: performance 96, accessibility 100, best practices 96, SEO 100. Each page's code loads when it is first opened, and the fonts are served from the app, so the first screen no longer waits on Google Fonts.
+- **Accessibility:** every main customer and owner screen, with real data and open dialogs, is scanned against WCAG 2.1 AA by axe in the browser tests, so a missing label or low contrast fails CI.
+- **Dependencies:** `npm audit` finds nothing in the API or the browser tests. The client has one moderate advisory in `glob`, used by the PWA plugin only while building to list the app's own files; it never ships to users and the only fix is a downgrade of the plugin.
+- **Security review:** a person can have at most 10 visits coming up in one shop, so nobody can fill a barber's calendar by repeating bookings without a deposit.
 
 ## Running locally
 
