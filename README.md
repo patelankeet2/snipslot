@@ -85,6 +85,8 @@ All routes are under `/api`. Signed in requests use the `snipslot_session` httpO
 | PUT | `/settings/hours`, `/settings/deposit`, `/settings/timezone` | owner |
 | GET | `/bookings/schedule?date=YYYY-MM-DD` | owner |
 | PATCH | `/bookings/:id/status` | owner |
+| GET, POST | `/time-off` | owner |
+| DELETE | `/time-off/:id` | owner |
 | POST | `/bookings/:id/repeat` `{ everyWeeks, times }` | the customer who made the booking |
 
 ## Postman
@@ -146,6 +148,13 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 - A second listener on the same booking events sends them, so the booking code did not change. A failing email provider never breaks a booking.
 - Emails go through Brevo (`BREVO_API_KEY` and a verified `EMAIL_FROM` in `server/.env`). Without them the app works and simply sends no emails.
 - Customers can turn emails off on the Profile page. My bookings has the same calendar file and links.
+
+## Time off and closed days
+
+- On the Barbers page the owner adds time off for one barber (a holiday, a sick day, an afternoon) or closes the whole shop, eg on Christmas Day. Days and times are on the shop's clock.
+- No times are offered inside it, and a booking sent straight to the API for such a time is refused by the same free slot check as always. A day with nobody working shows as closed, so customers are not offered the waitlist for it.
+- Bookings already inside new time off are not cancelled by themselves. The owner gets a list and moves or cancels them on the Schedule, and the customer hears about it the usual way.
+- Removing time off makes the times free again and tells anyone on the waitlist for those days.
 
 ## Booking again
 
