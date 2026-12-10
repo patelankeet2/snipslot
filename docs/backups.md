@@ -40,4 +40,4 @@ A backup is only useful if it restores. Every few months, do steps 1 to 3 and 5 
 
 | Date | File | Result |
 | --- | --- | --- |
-| | | |
+| 2026-12-10 | snipslot-2026-12-10-0458.archive.gz | 33 documents restored, 0 failures, every collection count matched live |
