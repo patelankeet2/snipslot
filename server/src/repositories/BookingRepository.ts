@@ -248,6 +248,23 @@ export class BookingRepository extends BaseRepository<IBooking> {
       .populate('service', 'name durationMin');
   }
 
+  // real bookings that overlap the window, of one barber or of the whole shop
+  findBookedInShop(shopId: Types.ObjectId, from: Date, to: Date, barberId?: string) {
+    return this.model
+      .find({
+        shopId,
+        ...(barberId && { barber: new Types.ObjectId(barberId) }),
+        status: 'booked',
+        'payment.status': { $ne: 'expired' },
+        start: { $lt: to },
+        end: { $gt: from },
+      })
+      .sort({ start: 1 })
+      .populate('customer', 'name email')
+      .populate('barber', 'name')
+      .populate('service', 'name durationMin');
+  }
+
   // every booking that starts inside the window, with names filled in for display
   findForDay(shopId: Types.ObjectId, from: Date, to: Date) {
     return this.model

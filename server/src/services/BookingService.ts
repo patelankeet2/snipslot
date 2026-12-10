@@ -3,6 +3,7 @@ import { Types, type ClientSession } from 'mongoose';
 import type { BookingRepository } from '../repositories/BookingRepository';
 import type { ServiceRepository } from '../repositories/ServiceRepository';
 import type { BarberRepository } from '../repositories/BarberRepository';
+import type { TimeOffRepository } from '../repositories/TimeOffRepository';
 import type { DepositService } from './DepositService';
 import type { BookingDoc } from '../models/Booking';
 import type { ShopDoc } from '../models/Shop';
@@ -39,6 +40,7 @@ export class BookingService {
     private readonly services: ServiceRepository,
     private readonly barbers: BarberRepository,
     private readonly deposits: DepositService,
+    private readonly timeOff: TimeOffRepository,
   ) {}
 
   // ---------- slots ----------
@@ -61,7 +63,10 @@ export class BookingService {
     await this.deposits.releaseDueQuickly(barberId);
 
     const { start, end } = dayRange(date, shop.timezone);
-    const booked = await this.bookings.findBookedBetween(barberId, start, end);
+    const [booked, away] = await Promise.all([
+      this.bookings.findBookedBetween(barberId, start, end),
+      this.timeOff.overlapping(shop._id, barberId, start, end),
+    ]);
     const busy = booked.filter((b) => b.id !== excludeBookingId);
 
     const slotsAround = (taken: typeof busy) =>
@@ -72,7 +77,8 @@ export class BookingService {
         slotStepMin: shop.slotStepMin,
         workingDays: barber.workingDays,
         durationMin: service.durationMin,
-        busy: taken,
+        // time off counts as always taken, so a whole day off reads as closed, not full
+        busy: [...away, ...taken],
       });
     const slots = slotsAround(busy);
     // "fully booked" is not the same as "closed": would there be times on an empty day?

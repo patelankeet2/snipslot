@@ -25,6 +25,8 @@ import { EmailService } from './services/EmailService';
 import { BrevoEmailSender } from './services/EmailSender';
 import { ReminderJob } from './jobs/reminderJob';
 import { ReviewService } from './services/ReviewService';
+import { TimeOffRepository } from './repositories/TimeOffRepository';
+import { TimeOffService } from './services/TimeOffService';
 
 // Composition root: every service gets its dependencies here, in one place.
 // Controllers import from this file instead of creating things themselves.
@@ -51,11 +53,13 @@ export const settingsService = new SettingsService(shopRepository);
 export const statsService = new StatsService(bookingRepository);
 export const depositService = new DepositService(bookingRepository, payments, env.appUrl);
 export const reviewService = new ReviewService(bookingRepository);
+const timeOffRepository = new TimeOffRepository();
 export const bookingService = new BookingService(
   bookingRepository,
   serviceRepository,
   barberRepository,
   depositService,
+  timeOffRepository,
 );
 
 // push notifications and the reminder job
@@ -78,6 +82,12 @@ export const waitlistService = new WaitlistService(
   pushService,
   emailService,
   emailFactory,
+);
+export const timeOffService = new TimeOffService(
+  timeOffRepository,
+  barberRepository,
+  bookingRepository,
+  waitlistService,
 );
 export const shopService = new ShopService(
   shopRepository,
