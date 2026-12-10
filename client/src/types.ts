@@ -164,3 +164,12 @@ export interface Stats {
 export type MyBooking = Omit<Booking, 'customer'> & {
   shop?: Pick<ShopSummary, 'slug' | 'name' | 'timezone' | 'status'>;
 };
+
+// a barber away, or the whole shop closed when there is no barber
+export interface TimeOff {
+  id: string;
+  barber: Pick<Barber, 'id' | 'name'> | null;
+  start: string;
+  end: string;
+  reason?: string;
+}

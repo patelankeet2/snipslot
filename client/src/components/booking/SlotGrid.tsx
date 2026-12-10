@@ -25,17 +25,22 @@ export function SlotGrid({
   excludeBookingId,
   shop,
 }: Props) {
-  const {
-    data: slots,
-    loading,
-    error,
-  } = useLoader(
+  const { data, loading, error } = useLoader(
     () => bookingsApi.slots({ serviceId, barberId, date, excludeBookingId }, shop),
     [serviceId, barberId, date, excludeBookingId, shop],
   );
 
   if (loading) return <Spinner label="Finding free times" />;
   if (error) return <p className="notice">{error}</p>;
+  const slots = data?.slots;
+  // a day off or a closed day: nothing will free up, so no waitlist either
+  if (data && !data.open) {
+    return (
+      <p className="empty-inline">
+        No appointments on this day, the barber is away or the shop is closed. Try another day.
+      </p>
+    );
+  }
   if (!slots || slots.length === 0) {
     // today may simply be over, and someone moving a booking already has a time
     if (date === todayInShop() || excludeBookingId) {

@@ -10,6 +10,7 @@ import { BarberForm } from '../../components/owner/BarberForm';
 import { DepositCard } from '../../components/owner/DepositCard';
 import { HoursEditor } from '../../components/owner/HoursEditor';
 import { TimezoneCard } from '../../components/owner/TimezoneCard';
+import { TimeOffCard } from '../../components/owner/TimeOffCard';
 import { barbersApi, settingsApi, type BarberInput } from '../../api/catalog';
 import { errorMessage } from '../../api/client';
 import { useLoader } from '../../hooks/useLoader';
@@ -145,6 +146,7 @@ export default function BarbersPage() {
         </ul>
       )}
 
+      {barbers.data && <TimeOffCard barbers={barbers.data.filter((b) => b.active)} />}
       {settings.data && <HoursEditor initial={settings.data.openingHours} />}
       {settings.data && (
         <TimezoneCard

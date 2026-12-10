@@ -45,9 +45,10 @@ export const bookingsApi = {
     const query = new URLSearchParams(
       Object.entries(params).filter(([, v]) => v) as [string, string][],
     );
-    return api
-      .get<{ date: string; slots: Slot[] }>(shopPath(`/slots?${query}`, shop))
-      .then((r) => r.slots);
+    // open is false when nobody works that day (closed, or the barber is away)
+    return api.get<{ date: string; slots: Slot[]; open: boolean }>(
+      shopPath(`/slots?${query}`, shop),
+    );
   },
 
   // Booking needs a live check that the slot is still free, so it is online only
