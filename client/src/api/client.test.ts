@@ -64,6 +64,21 @@ describe('api client', () => {
     expect(errorMessage(err)).toBe('You appear to be offline');
   });
 
+  it('tries a read once more after a dropped connection, but never a change', async () => {
+    const flaky = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(new Response(JSON.stringify({ services: [] }), { status: 200 }));
+    vi.stubGlobal('fetch', flaky);
+    await expect(api.get('/services')).resolves.toEqual({ services: [] });
+    expect(flaky).toHaveBeenCalledTimes(2);
+
+    const down = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+    vi.stubGlobal('fetch', down);
+    await expect(api.post('/bookings', {})).rejects.toBeInstanceOf(NetworkError);
+    expect(down).toHaveBeenCalledTimes(1);
+  });
+
   it('announces an expired session so the app can sign the user out', async () => {
     vi.stubGlobal(
       'fetch',

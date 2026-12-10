@@ -33,21 +33,33 @@ export const UNAUTHORIZED_EVENT = 'snipslot:unauthorized';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+const RETRY_DELAY_MS = 400;
+
 // Facade over fetch: pages call api.get / api.post and never deal with
 // headers, cookies, JSON parsing or error shapes themselves.
 async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   // files go as multipart form data (the browser sets that header itself), everything else as JSON
   const isForm = body instanceof FormData;
-  let res: Response;
-  try {
-    res = await fetch(`${config.apiBase}/api${path}`, {
+  const send = () =>
+    fetch(`${config.apiBase}/api${path}`, {
       method,
       credentials: 'include', // send the session cookie
       headers: body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : undefined,
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
+  let res: Response;
+  try {
+    res = await send();
   } catch {
-    throw new NetworkError();
+    // A dropped connection on patchy mobile data often works a moment later.
+    // Only reads are tried again: sending a change twice could make it twice.
+    if (method !== 'GET' || !navigator.onLine) throw new NetworkError();
+    try {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      res = await send();
+    } catch {
+      throw new NetworkError();
+    }
   }
 
   if (res.status === 204) return undefined as T;
