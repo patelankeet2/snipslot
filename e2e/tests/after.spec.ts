@@ -67,3 +67,24 @@ test('a customer joins the waitlist of a full day and leaves it', async ({ openA
   await page.getByRole('button', { name: 'Leave' }).click();
   await expect(page.getByRole('heading', { name: 'Waitlist' })).toHaveCount(0);
 });
+
+test('a customer books a past visit again with the same barber', async ({ openAs, shop }) => {
+  const owner = await openAs('owner');
+  await addBookingToday(owner, shop);
+  await owner.goto('/owner/today');
+  await owner.getByRole('button', { name: 'Completed' }).click();
+  await expect(owner.getByText('marked as completed')).toBeVisible();
+
+  const page = await openAs('aroha');
+  await page.goto('/bookings');
+  await page.getByRole('tab', { name: 'Past' }).click();
+  await page.getByRole('link', { name: 'Book again' }).click();
+  // straight to picking a time, the service and barber are already chosen
+  await expect(page.getByRole('heading', { name: 'Choose a day' })).toBeVisible();
+  await pickDay(page);
+  await page.getByRole('radio', { name: '10:00 am', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const summary = page.locator('.summary-list');
+  await expect(summary).toContainText('Skin Fade');
+  await expect(summary).toContainText('Jordan');
+});

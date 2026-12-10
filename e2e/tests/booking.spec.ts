@@ -96,3 +96,21 @@ test('a customer cancels a booking and the time is free again', async ({ openAs 
 
   await book(await openAs('tane'), '10:00 am');
 });
+
+test('a customer books the same time again for the next weeks', async ({ openAs }) => {
+  const page = await openAs('aroha');
+  await book(page, '10:00 am');
+  await expect(page.getByRole('link', { name: 'Add to Google Calendar' })).toHaveAttribute(
+    'href',
+    /calendar\.google\.com/,
+  );
+
+  await page.getByRole('button', { name: 'Book the same time every few weeks' }).click();
+  await page.getByLabel('Every').selectOption('1');
+  await page.getByLabel('How many more visits').selectOption('2');
+  await page.getByRole('button', { name: 'Book these visits' }).click();
+  await expect(page.getByText('Booked 2 more visits:')).toBeVisible();
+
+  const saved = await bookingsOf(page, 'upcoming');
+  expect(saved).toHaveLength(3);
+});
