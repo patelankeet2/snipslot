@@ -1,0 +1,6 @@
+# The booking pages need a sign in, so there is nothing here for search engines
+# beyond the front page.
+User-agent: *
+Allow: /$
+Allow: /login
+Disallow: /

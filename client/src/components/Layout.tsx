@@ -1,8 +1,10 @@
+import { Suspense } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useShops } from '../hooks/useShops';
 import { useAuth } from '../hooks/useAuth';
 import { Icon, type IconName } from './Icon';
 import { OfflineBanner } from './OfflineBanner';
+import { Spinner } from './Spinner';
 import type { Role } from '../types';
 
 interface NavItem {
@@ -84,7 +86,10 @@ export function Layout() {
       <OfflineBanner />
 
       <main className="content" id="main">
-        <Outlet />
+        {/* a page's code arrives the first time it is opened */}
+        <Suspense fallback={<Spinner label="Loading" />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       {/* thumb friendly tab bar on phones, hidden on wider screens */}

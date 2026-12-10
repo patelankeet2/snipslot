@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
@@ -8,17 +9,20 @@ import { ShopScope } from './components/ShopScope';
 import { SyncManager } from './components/SyncManager';
 import LoginPage from './pages/LoginPage';
 import HomeRedirect, { OldBookAddress, OldOwnerAddress } from './pages/HomeRedirect';
-import ProfilePage from './pages/ProfilePage';
 import NotFoundPage from './pages/NotFoundPage';
-import ShopsPage from './pages/ShopsPage';
-import AdminPage from './pages/AdminPage';
-import BookPage from './pages/customer/BookPage';
-import MyBookingsPage from './pages/customer/MyBookingsPage';
-import SchedulePage from './pages/owner/SchedulePage';
-import DashboardPage from './pages/owner/DashboardPage';
-import ServicesPage from './pages/owner/ServicesPage';
-import BarbersPage from './pages/owner/BarbersPage';
-import ReviewsPage from './pages/owner/ReviewsPage';
+
+// Each page's code loads when it is first opened, so signing in does not wait for the
+// owner's charts. The service worker keeps every page for offline use all the same.
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const ShopsPage = lazy(() => import('./pages/ShopsPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const BookPage = lazy(() => import('./pages/customer/BookPage'));
+const MyBookingsPage = lazy(() => import('./pages/customer/MyBookingsPage'));
+const SchedulePage = lazy(() => import('./pages/owner/SchedulePage'));
+const DashboardPage = lazy(() => import('./pages/owner/DashboardPage'));
+const ServicesPage = lazy(() => import('./pages/owner/ServicesPage'));
+const BarbersPage = lazy(() => import('./pages/owner/BarbersPage'));
+const ReviewsPage = lazy(() => import('./pages/owner/ReviewsPage'));
 
 export default function App() {
   return (

@@ -1194,7 +1194,8 @@ svg {
   padding: 6px 10px;
 }
 
-.hours-row.is-closed .hours-times {
+/* only the disabled fields fade; text around them must stay readable */
+.hours-row.is-closed .hours-times input {
   opacity: 0.4;
 }
 

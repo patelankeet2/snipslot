@@ -6,7 +6,7 @@ import {
   precacheAndRoute,
 } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
-import { CacheFirst, NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies';
+import { CacheFirst, NetworkFirst } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { flushOutbox, SYNC_TAG } from './offline/outbox';
@@ -39,17 +39,12 @@ registerRoute(
   }),
 );
 
-// Google Fonts: the CSS can change, so refresh it in the background...
+// The fonts come with the app. Each file has a hash in its name and never changes,
+// so keep the ones the browser actually used (only the alphabets on screen) for a year.
 registerRoute(
-  ({ url }) => url.origin === 'https://fonts.googleapis.com',
-  new StaleWhileRevalidate({ cacheName: 'google-fonts-css' }),
-);
-
-// ...but the font files never change for a given URL, so cache them for a year
-registerRoute(
-  ({ url }) => url.origin === 'https://fonts.gstatic.com',
+  ({ request, url }) => request.destination === 'font' && url.origin === self.location.origin,
   new CacheFirst({
-    cacheName: 'google-fonts-files',
+    cacheName: 'fonts',
     plugins: [
       new CacheableResponsePlugin({ statuses: [0, 200] }),
       new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 365 * 24 * 60 * 60 }),
