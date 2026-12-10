@@ -93,15 +93,24 @@ export class AccountService {
       );
     }
 
+    // a page at a time until none are left; one that cannot be cancelled is not tried twice
     const actor = { id: userId, owner: false };
-    for (const booking of await this.bookings.findForCustomerEverywhere(userId, 'upcoming')) {
-      const shop = await this.shops.findById(String((booking.shopId as Named | null)?._id));
-      if (!shop) continue;
-      try {
-        await this.bookingService.cancel(shop, booking.id, actor);
-      } catch (err) {
-        // one that is under way now cannot be cancelled; it is made anonymous below
-        if (!(err instanceof AppError)) throw err;
+    const tried = new Set<string>();
+    for (;;) {
+      const next = (await this.bookings.findForCustomerEverywhere(userId, 'upcoming')).filter(
+        (b) => !tried.has(b.id),
+      );
+      if (next.length === 0) break;
+      for (const booking of next) {
+        tried.add(booking.id);
+        const shop = await this.shops.findById(String((booking.shopId as Named | null)?._id));
+        if (!shop) continue;
+        try {
+          await this.bookingService.cancel(shop, booking.id, actor);
+        } catch (err) {
+          // one that is under way now cannot be cancelled; it is made anonymous below
+          if (!(err instanceof AppError)) throw err;
+        }
       }
     }
 

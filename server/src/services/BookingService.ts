@@ -30,6 +30,9 @@ export interface Actor {
 
 const roleOf = (actor: Actor) => (actor.owner ? 'owner' : 'customer');
 
+// one person cannot fill a barber's calendar, with repeats or without a deposit
+export const MAX_UPCOMING = 10;
+
 const isDuplicateKey = (err: unknown) =>
   typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000;
 
@@ -206,7 +209,14 @@ export class BookingService {
     const payment = withDeposit
       ? await this.deposits.newPayment(shop, service.price, start)
       : undefined;
-    if (payment && 'customerId' in who) await this.deposits.assertMayHold(who.customerId);
+    if ('customerId' in who) {
+      if ((await this.bookings.countUpcoming(shop._id, who.customerId)) >= MAX_UPCOMING) {
+        throw AppError.conflict(
+          `You already have ${MAX_UPCOMING} visits booked here. Cancel one to book another.`,
+        );
+      }
+      if (payment) await this.deposits.assertMayHold(who.customerId);
+    }
 
     const booking = await this.writeWithBarberHeld(barber.id, start, end, async (session) => {
       if (!(await this.services.lockForBooking(service.id, session))) {

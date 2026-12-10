@@ -123,6 +123,17 @@ export class BookingRepository extends BaseRepository<IBooking> {
     });
   }
 
+  // how many visits someone has coming up in one shop
+  countUpcoming(shopId: Types.ObjectId, customerId: string, now = new Date()) {
+    return this.model.countDocuments({
+      shopId,
+      customer: new Types.ObjectId(customerId),
+      status: 'booked',
+      start: { $gt: now },
+      'payment.status': { $ne: 'expired' },
+    });
+  }
+
   async findBySession(id: string, sessionId: string) {
     // the id comes from outside, and one that is not ours must not look like a failure
     if (!isValidObjectId(id)) return null;

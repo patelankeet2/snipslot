@@ -106,4 +106,27 @@ describe('repeating a booking', () => {
     expect((await s.repeat({ everyWeeks: 2, times: 7 })).status).toBe(400);
     expect((await s.repeat({ everyWeeks: 1.5, times: 2 })).status).toBe(400);
   });
+
+  it('stops one person filling the calendar by repeating a repeat', async () => {
+    const s = await setup();
+    const one = await s.repeat({ everyWeeks: 1, times: 6 });
+    const last = one.body.bookings.at(-1).id;
+
+    // 7 booked, so only 3 more fit under the limit of 10
+    const two = await s.repeat({ everyWeeks: 1, times: 6 }, s.aroha.auth, last);
+
+    expect(two.status).toBe(201);
+    expect(two.body.bookings).toHaveLength(3);
+    expect(two.body.skipped).toHaveLength(3);
+    expect(two.body.skipped[0].reason).toMatch(/already have 10 visits booked here/);
+    expect(await BookingModel.countDocuments({ status: 'booked' })).toBe(10);
+
+    // the limit is per person: someone else can still book
+    const other = await createUser('customer', 'Someone Else');
+    const res = await request(app)
+      .post('/api/bookings')
+      .set(other.auth)
+      .send({ serviceId: s.fade.id, barberId: s.jordan.id, start: tenAm(20) });
+    expect(res.status).toBe(201);
+  });
 });
