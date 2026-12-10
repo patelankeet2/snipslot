@@ -109,6 +109,27 @@ export interface Booking {
   payment?: Payment;
 }
 
+// the owner's view of the person behind a booking
+export interface CustomerHistory {
+  name: string;
+  email?: string;
+  phone?: string;
+  guest: boolean;
+  canKeepNote: boolean;
+  since: string;
+  counts: { completed: number; noShow: number; cancelled: number; upcoming: number };
+  spent: number;
+  visits: {
+    id: string;
+    start: string;
+    status: BookingStatus;
+    price: number;
+    service: string;
+    barber: string;
+  }[];
+  note: string | null;
+}
+
 export interface WaitlistEntry {
   id: string;
   shop?: Pick<ShopSummary, 'slug' | 'name' | 'timezone' | 'status'>;

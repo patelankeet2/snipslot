@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon';
 import { Modal } from '../../components/Modal';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { GuestBookingForm } from '../../components/owner/GuestBookingForm';
+import { CustomerPanel } from '../../components/owner/CustomerPanel';
 import { scheduleApi } from '../../api/catalog';
 import { errorMessage } from '../../api/client';
 import { useLoader } from '../../hooks/useLoader';
@@ -29,12 +30,16 @@ export default function SchedulePage() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
+  // the booking whose customer the owner is looking at
+  const [viewing, setViewing] = useState<Booking | null>(null);
+  const [noteChanged, setNoteChanged] = useState(false);
 
   const { data, setData, loading, error, reload } = useLoader(
     () => scheduleApi.forDay(date),
     [date],
   );
   const bookings = data?.bookings ?? [];
+  const notes = data?.notes ?? {};
 
   const counts = {
     total: bookings.filter((b) => b.status !== 'cancelled').length,
@@ -155,7 +160,16 @@ export default function SchedulePage() {
 
               <div className="booking-info">
                 <div className="item-title">
-                  <h2>{bookingName(b)}</h2>
+                  <h2>
+                    <button
+                      type="button"
+                      className="customer-link"
+                      onClick={() => setViewing(b)}
+                      aria-label={`About ${bookingName(b)}: visits and note`}
+                    >
+                      {bookingName(b)}
+                    </button>
+                  </h2>
                   <span className={`badge status-badge-${b.status}`}>{STATUS_LABEL[b.status]}</span>
                   {b.guest && <span className="badge">Phone or walk in</span>}
                 </div>
@@ -171,6 +185,11 @@ export default function SchedulePage() {
                   <p className="muted small">{depositText(b)}</p>
                 )}
                 {b.notes && <p className="booking-notes">“{b.notes}”</p>}
+                {notes[b.id] && (
+                  <p className="customer-note">
+                    <strong>Your note:</strong> {notes[b.id]}
+                  </p>
+                )}
               </div>
 
               {b.payment?.status === 'pending' && b.status === 'booked' && (
@@ -224,6 +243,21 @@ export default function SchedulePage() {
               reload();
             }}
           />
+        )}
+      </Modal>
+
+      <Modal
+        open={viewing !== null}
+        title={viewing ? bookingName(viewing) : 'Customer'}
+        onClose={() => {
+          setViewing(null);
+          // the same note shows on all their visits that day
+          if (noteChanged) reload();
+          setNoteChanged(false);
+        }}
+      >
+        {viewing && (
+          <CustomerPanel bookingId={viewing.id} onNoteSaved={() => setNoteChanged(true)} />
         )}
       </Modal>
 

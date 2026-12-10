@@ -3,6 +3,7 @@ import type {
   Barber,
   Booking,
   BookingStatus,
+  CustomerHistory,
   OpeningHours,
   Service,
   ShopSettings,
@@ -84,13 +85,30 @@ export const scheduleApi = {
   cancel: (id: string) =>
     api.delete<{ booking: Booking }>(shopPath(`/bookings/${id}`)).then((r) => r.booking),
   forDay: (date: string) =>
-    api.get<{ date: string; timezone: string; bookings: Booking[] }>(
-      shopPath(`/bookings/schedule?date=${encodeURIComponent(date)}`),
-    ),
+    // notes: the owner's note on each person, by booking id
+    api.get<{
+      date: string;
+      timezone: string;
+      bookings: Booking[];
+      notes?: Record<string, string>;
+    }>(shopPath(`/bookings/schedule?date=${encodeURIComponent(date)}`)),
   setStatus: (id: string, status: Extract<BookingStatus, 'completed' | 'no_show'>) =>
     api
       .patch<{ booking: Booking }>(shopPath(`/bookings/${id}/status`), { status })
       .then((r) => r.booking),
+};
+
+// the person behind a booking, for the owner only
+export const customersApi = {
+  history: (bookingId: string) =>
+    api
+      .get<{ customer: CustomerHistory }>(shopPath(`/customers/by-booking/${bookingId}`))
+      .then((r) => r.customer),
+  // an empty note takes it away
+  saveNote: (bookingId: string, text: string) =>
+    api
+      .put<{ note: string | null }>(shopPath(`/customers/by-booking/${bookingId}/note`), { text })
+      .then((r) => r.note),
 };
 
 export const statsApi = {
