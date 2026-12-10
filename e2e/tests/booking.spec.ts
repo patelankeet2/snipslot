@@ -59,9 +59,11 @@ test('a booking can be saved to a calendar', async ({ openAs }) => {
   const page = await openAs('aroha');
   await book(page, '10:00 am');
   await page.getByRole('link', { name: 'View my bookings' }).click();
+  // wait for My bookings: the confirmation screen has calendar links of its own
+  await expect(page.getByRole('heading', { name: 'My bookings' })).toBeVisible();
 
   const download = page.waitForEvent('download');
-  await page.getByRole('link', { name: 'Calendar' }).click();
+  await page.getByRole('link', { name: 'Calendar', exact: true }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('snipslot-booking.ics');
   expect(await readFile(await file.path(), 'utf8')).toContain('SUMMARY:Skin Fade with Jordan');
