@@ -41,7 +41,7 @@ test('the owner marks an appointment as completed', async ({ openAs, shop }) => 
   await expect(row).toContainText('9:00 am');
   await row.getByRole('button', { name: 'Completed' }).click();
   await expect(row.getByText('Completed', { exact: true })).toBeVisible();
-  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(row.getByRole('button', { name: /Completed|No-show|Cancel/ })).toHaveCount(0);
 
   // and it counts on the dashboard straight away
   await owner.getByRole('link', { name: 'Dashboard' }).click();
@@ -135,4 +135,29 @@ test('the owner books someone who rang, and the time is gone for everyone else',
   await page.getByRole('button', { name: /Jordan/ }).click();
   await pickDay(page);
   await expect(page.getByRole('radio', { name: '10:00 am', exact: true })).toBeVisible();
+});
+
+test('the owner keeps a private note on a regular and sees it on the day', async ({
+  openAs,
+  shop,
+}) => {
+  const owner = await openAs('owner');
+  await addBookingToday(owner, shop);
+  await owner.goto('/owner/today');
+
+  await owner.getByRole('button', { name: /About Aroha/ }).click();
+  const panel = owner.getByRole('dialog', { name: 'Aroha' });
+  await expect(panel.getByText('Books online')).toBeVisible();
+  await panel.getByLabel(/Private note/).fill('Number 2 fade, short on top');
+  await panel.getByRole('button', { name: 'Save note' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Note saved');
+  await panel.getByRole('button', { name: 'Close' }).click();
+
+  const row = owner.getByRole('listitem').filter({ hasText: 'Aroha' });
+  await expect(row).toContainText('Your note: Number 2 fade, short on top');
+
+  // customers never see it
+  const aroha = await openAs('aroha');
+  await aroha.goto('/bookings');
+  await expect(aroha.getByText(/Number 2 fade/)).toHaveCount(0);
 });

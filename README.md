@@ -87,6 +87,8 @@ All routes are under `/api`. Signed in requests use the `snipslot_session` httpO
 | PATCH | `/bookings/:id/status` | owner |
 | POST | `/bookings/guest` `{ serviceId, barberId, start, name, phone?, email?, notes? }` | owner (someone who rang or walked in) |
 | DELETE | `/bookings/:id` | the customer who made it, or the owner |
+| GET | `/customers/by-booking/:id` | owner (visits, no shows, spend and note of the person behind a booking) |
+| PUT | `/customers/by-booking/:id/note` `{ text }` | owner (an empty text removes the note) |
 | GET, POST | `/time-off` | owner |
 | DELETE | `/time-off/:id` | owner |
 | POST | `/bookings/:id/repeat` `{ everyWeeks, times }` | the customer who made the booking |
@@ -165,6 +167,13 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 - With an email address the guest gets the confirmation, any change and the reminder by email. Those emails tell them to contact the shop, as they have no account to sign in to. They are never asked for a review.
 - The owner can cancel any upcoming booking from the Schedule. The customer is told and gets any deposit back.
 - Guest bookings count on the dashboard like any other once they are marked completed or no show. Their phone and email are only ever shown to the shop's owners.
+
+## Customer history and notes
+
+- On the Schedule the owner taps a customer's name to see their visits at this shop, how many were no shows or cancelled, what the completed ones came to, and when they first booked.
+- The owner can keep one private note per person, eg "number 2 fade, short on top". It shows on every one of their bookings on the Schedule, so whoever is cutting sees it. Customers never see it, and it has no customer facing route at all.
+- A guest from a phone booking is recognised again by their email, or else by their phone number however it was typed. A guest with only a name has no history or note, as there is no way to tell them apart.
+- Everything is reached through one of the person's bookings, so there is no list of everyone's details to leak. Another shop's owner gets "not found".
 
 ## Booking again
 
