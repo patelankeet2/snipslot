@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
 import { waitlistService } from '../../src/container';
+import { ShopModel } from '../../src/models/Shop';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
 import { createUser, FUTURE_TUESDAY, seedShop } from '../helpers/factory';
 
@@ -101,6 +102,15 @@ describe('time off', () => {
     // one call per day for that barber
     expect(told).toHaveBeenCalledTimes(2);
     expect(told.mock.calls.every(([, barberId]) => barberId === s.jordan.id)).toBe(true);
+  });
+
+  it("uses the shop's own clock for the days", async () => {
+    const s = await setup();
+    await ShopModel.updateOne({ slug: 'snipslot' }, { timezone: 'Australia/Perth' });
+    const res = await s.addOff({ barberId: s.jordan.id, from: FUTURE_TUESDAY, to: FUTURE_TUESDAY });
+    // midnight to midnight in Perth, which is 8 hours ahead of UTC
+    expect(res.body.timeOff.start).toBe('2030-01-07T16:00:00.000Z');
+    expect(res.body.timeOff.end).toBe('2030-01-08T16:00:00.000Z');
   });
 
   it('checks the dates and is for the owner only', async () => {
