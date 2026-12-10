@@ -85,6 +85,8 @@ All routes are under `/api`. Signed in requests use the `snipslot_session` httpO
 | PUT | `/settings/hours`, `/settings/deposit`, `/settings/timezone` | owner |
 | GET | `/bookings/schedule?date=YYYY-MM-DD` | owner |
 | PATCH | `/bookings/:id/status` | owner |
+| POST | `/bookings/guest` `{ serviceId, barberId, start, name, phone?, email?, notes? }` | owner (someone who rang or walked in) |
+| DELETE | `/bookings/:id` | the customer who made it, or the owner |
 | GET, POST | `/time-off` | owner |
 | DELETE | `/time-off/:id` | owner |
 | POST | `/bookings/:id/repeat` `{ everyWeeks, times }` | the customer who made the booking |
@@ -155,6 +157,14 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 - No times are offered inside it, and a booking sent straight to the API for such a time is refused by the same free slot check as always. A day with nobody working shows as closed, so customers are not offered the waitlist for it.
 - Bookings already inside new time off are not cancelled by themselves. The owner gets a list and moves or cancels them on the Schedule, and the customer hears about it the usual way.
 - Removing time off makes the times free again and tells anyone on the waitlist for those days.
+
+## Phone bookings and walk ins
+
+- On the Schedule the owner presses Add booking for someone who rang or walked in. They need no account: a name is enough, a phone number and an email are optional.
+- It goes through the same free slot check as an online booking, so it can never clash with one, and nobody else is offered that time. There is no deposit.
+- With an email address the guest gets the confirmation, any change and the reminder by email. Those emails tell them to contact the shop, as they have no account to sign in to. They are never asked for a review.
+- The owner can cancel any upcoming booking from the Schedule. The customer is told and gets any deposit back.
+- Guest bookings count on the dashboard like any other once they are marked completed or no show. Their phone and email are only ever shown to the shop's owners.
 
 ## Booking again
 

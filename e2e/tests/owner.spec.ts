@@ -95,3 +95,44 @@ test('a barber on holiday has no times for customers', async ({ openAs }) => {
   await pickDay(page);
   await expect(page.getByRole('radio', { name: '10:00 am', exact: true })).toBeVisible();
 });
+
+test('the owner books someone who rang, and the time is gone for everyone else', async ({
+  openAs,
+  shop,
+}) => {
+  const day = lastWeekdayInStrip();
+  const owner = await openAs('owner');
+  await owner.goto('/owner/today');
+  await owner.getByLabel('Pick a date').fill(day);
+  await owner.getByRole('button', { name: 'Add booking' }).click();
+
+  const form = owner.getByRole('dialog', { name: 'Add a booking' });
+  await form.getByLabel('Name').fill('Tama Rang');
+  await form.getByLabel('Phone (optional)').fill('021 555 0199');
+  await form.getByLabel('Service').selectOption(shop.fadeId);
+  await form.getByLabel('Barber').selectOption(shop.jordanId);
+  await form.getByRole('radio', { name: '10:00 am', exact: true }).click();
+  await form.getByRole('button', { name: 'Add booking' }).click();
+
+  const row = owner.getByRole('listitem').filter({ hasText: 'Tama Rang' });
+  await expect(row).toContainText('Phone or walk in');
+  await expect(row.getByRole('link', { name: '021 555 0199' })).toBeVisible();
+
+  const page = await openAs('aroha');
+  await page.getByRole('button', { name: /Skin Fade/ }).click();
+  await page.getByRole('button', { name: /Jordan/ }).click();
+  await pickDay(page);
+  await expect(page.getByRole('radio', { name: '9:00 am', exact: true })).toBeVisible();
+  await expect(page.getByRole('radio', { name: '10:00 am', exact: true })).toHaveCount(0);
+
+  // they rang back to cancel, so the time opens up again
+  await row.getByRole('button', { name: /Cancel booking for Tama Rang/ }).click();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click();
+  await expect(row.getByText('Cancelled', { exact: true })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: /Skin Fade/ }).click();
+  await page.getByRole('button', { name: /Jordan/ }).click();
+  await pickDay(page);
+  await expect(page.getByRole('radio', { name: '10:00 am', exact: true })).toBeVisible();
+});
