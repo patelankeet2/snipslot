@@ -28,6 +28,18 @@ export const bookingCreateSchema = z.object({
   notes: z.string().trim().max(300, 'Keep notes under 300 characters').optional(),
 });
 
+// the owner books for someone who rang or walked in; they need no account
+export const guestBookingSchema = bookingCreateSchema.extend({
+  name: z.string().trim().min(1, 'Enter their name').max(60, 'Keep the name under 60 characters'),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[\d ()-]{6,20}$/, 'Enter a phone number with digits only')
+    .optional(),
+  // with an email they get the confirmation and the reminder like everyone else
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email')).optional(),
+});
+
 export const bookingRescheduleSchema = z.object({
   start: isoInstant,
   barberId: objectId.optional(), // optional switch to another barber
@@ -76,4 +88,5 @@ export const bookingRepeatSchema = z.object({
 
 export type BookingRepeatInput = z.infer<typeof bookingRepeatSchema>;
 export type BookingCreateInput = z.infer<typeof bookingCreateSchema>;
+export type GuestBookingInput = z.infer<typeof guestBookingSchema>;
 export type BookingRescheduleInput = z.infer<typeof bookingRescheduleSchema>;

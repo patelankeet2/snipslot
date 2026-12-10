@@ -29,10 +29,13 @@ export function registerNotificationListener(
     'booking.reminder',
     safely('booking.reminder', async (data) => {
       const shop = await shops.info(data.shopId);
-      const sent = await push
-        .sendToUser(data.customerId, factory.create('booking.reminder', data, shop))
-        .then((result) => result.sent)
-        .catch(() => 0);
+      // a guest has no account to push to, so only email is left
+      const sent = data.customerId
+        ? await push
+            .sendToUser(data.customerId, factory.create('booking.reminder', data, shop))
+            .then((result) => result.sent)
+            .catch(() => 0)
+        : 0;
       if (sent === 0) await emails.notifyCustomer('booking.reminder', data, shop);
     }),
   );

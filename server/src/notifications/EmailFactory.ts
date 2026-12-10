@@ -94,13 +94,16 @@ export class EmailFactory {
   ): EmailContent {
     const event = { ...data, location: shop.name };
     const links = withCalendar ? calendarLinks(event, this.appUrl) : undefined;
+    // a guest the owner booked has no account, so no bookings page or profile to point at
+    const guest = !data.customerId;
     return {
       ...this.layout(
         subject,
         message,
         data.customerName,
-        { text: 'See your bookings', path: '/bookings' },
+        guest ? undefined : { text: 'See your bookings', path: '/bookings' },
         links,
+        guest ? `To change or cancel it, please contact ${shop.name}.` : undefined,
       ),
       ...(withCalendar && {
         attachment: {
@@ -115,11 +118,13 @@ export class EmailFactory {
     subject: string,
     message: string,
     name: string,
-    button: { text: string; path: string },
+    button: { text: string; path: string } | undefined,
     calendar?: { google: string; outlook: string },
+    // replaces the line about turning emails off, for people without an account
+    footer?: string,
   ): EmailContent {
     const hello = `Hi ${name},`;
-    const link = `${this.appUrl}${button.path}`;
+    const link = button && `${this.appUrl}${button.path}`;
     const profile = `${this.appUrl}/profile`;
     const calendarText = calendar
       ? [`Add to Google Calendar: ${calendar.google}`, `Add to Outlook: ${calendar.outlook}`]
@@ -133,16 +138,16 @@ export class EmailFactory {
       text: [
         hello,
         message,
-        `${button.text}: ${link}`,
+        ...(button ? [`${button.text}: ${link}`] : []),
         ...calendarText,
-        `Turn these emails off: ${profile}`,
+        footer ?? `Turn these emails off: ${profile}`,
       ].join('\n\n'),
       html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#1b1b1f">
   <h1 style="font-size:22px;color:#1d3557">${escapeHtml(subject)}</h1>
   <p>${escapeHtml(hello)}</p>
   <p style="font-size:16px">${escapeHtml(message)}</p>
-  <p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#1d3557;color:#ffffff;text-decoration:none;border-radius:8px">${button.text}</a></p>${calendarHtml}
-  <p style="font-size:13px;color:#475569">You can turn these emails off on your <a href="${profile}">profile</a>.</p>
+  ${button ? `<p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#1d3557;color:#ffffff;text-decoration:none;border-radius:8px">${button.text}</a></p>` : ''}${calendarHtml}
+  <p style="font-size:13px;color:#475569">${footer ? escapeHtml(footer) : `You can turn these emails off on your <a href="${profile}">profile</a>.`}</p>
 </div>`,
     };
   }

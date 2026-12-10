@@ -8,8 +8,11 @@ import type { IPayment } from '../models/Booking';
 export interface BookingEventData {
   shopId: string;
   bookingId: string;
-  customerId: string;
+  // missing for a guest the owner booked, who has no account
+  customerId?: string;
   customerName: string;
+  // where a guest's emails go, when they gave one
+  guestEmail?: string;
   serviceName: string;
   barberId: string;
   barberName: string;

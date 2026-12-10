@@ -17,7 +17,10 @@ export class EmailService {
   }
 
   notifyCustomer(event: MessageEventName, data: BookingEventData, shop: ShopInfo) {
-    return this.send(data.customerId, () => this.factory.create(event, data, shop));
+    const write = () => this.factory.create(event, data, shop);
+    if (data.customerId) return this.send(data.customerId, write);
+    // a guest the owner booked: the address they gave, if they gave one
+    return this.sendTo(data.guestEmail, data.customerName, write);
   }
 
   // Returns false when there was nothing to send
@@ -28,11 +31,17 @@ export class EmailService {
     // accounts from before this setting existed have no value, which counts as on
     if (!user || user.emailUpdates === false) return false;
 
-    const content = write(user.name);
-    await this.sender.send({
-      ...content,
-      to: { email: user.email, name: user.name },
-    });
+    return this.sendTo(user.email, user.name, write);
+  }
+
+  private async sendTo(
+    email: string | undefined,
+    name: string,
+    write: (name: string) => EmailContent,
+  ) {
+    if (!this.sender || !email) return false;
+    const content = write(name);
+    await this.sender.send({ ...content, to: { email, name } });
     logger.info('Email sent', { subject: content.subject });
     return true;
   }

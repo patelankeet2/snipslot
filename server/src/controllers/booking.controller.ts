@@ -35,6 +35,12 @@ export async function refreshPayment(req: Request, res: Response) {
   res.json({ booking });
 }
 
+// the owner books for someone who rang or walked in
+export async function createGuestBooking(req: Request, res: Response) {
+  const booking = await bookingService.createForGuest(req.shop!, req.body);
+  res.status(201).json({ booking });
+}
+
 export async function createBooking(req: Request, res: Response) {
   const result = await bookingService.create(req.shop!, req.user!.id, req.body);
   res.status(201).json(result);

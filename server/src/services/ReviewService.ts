@@ -79,7 +79,7 @@ export class ReviewService {
   private async assertOwnReview(shop: ShopDoc, id: string, customerId: string) {
     const booking = await this.bookings.findById(id);
     if (!booking || !booking.shopId?.equals(shop._id)) throw AppError.notFound('Booking not found');
-    if (booking.customer.toString() !== customerId) {
+    if (booking.customer?.toString() !== customerId) {
       throw AppError.forbidden('This booking belongs to someone else');
     }
     if (!booking.review) throw AppError.notFound('There is no review to change');

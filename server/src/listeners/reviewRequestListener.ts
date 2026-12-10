@@ -17,6 +17,9 @@ export function registerReviewRequestListener(
   bookingEvents.on(
     'booking.completed',
     safely('booking.completed', async (data) => {
+      // a guest has no account to leave a review with
+      const customerId = data.customerId;
+      if (!customerId) return;
       // only the first call gets the booking, so marking it twice never asks twice
       const claimed = await bookings.claimReviewRequest(data.bookingId);
       if (!claimed) return;
@@ -27,7 +30,7 @@ export function registerReviewRequestListener(
       const path = `/bookings?review=${data.bookingId}`;
 
       const sent = await push
-        .sendToUser(data.customerId, {
+        .sendToUser(customerId, {
           title,
           body: message,
           url: path,
@@ -36,7 +39,7 @@ export function registerReviewRequestListener(
         .then((result) => result.sent)
         .catch(() => 0);
       if (sent === 0) {
-        await emails.send(data.customerId, (name) =>
+        await emails.send(customerId, (name) =>
           emailFactory.notice(name, title, message, { text: 'Leave a review', path }),
         );
       }

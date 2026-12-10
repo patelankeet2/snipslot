@@ -15,8 +15,9 @@ export function toEventData(
   return {
     shopId: String(booking.shopId),
     bookingId: booking.id,
-    customerId: String(customer?._id ?? customer),
-    customerName: customer?.name ?? 'A customer',
+    ...(customer && { customerId: String(customer._id ?? customer) }),
+    customerName: customer?.name ?? booking.guest?.name ?? 'A customer',
+    ...(booking.guest?.email && { guestEmail: booking.guest.email }),
     serviceName: service?.name ?? 'an appointment',
     barberId: String(barber?._id ?? barber),
     barberName: barber?.name ?? 'your barber',

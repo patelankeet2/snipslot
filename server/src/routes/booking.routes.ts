@@ -5,6 +5,7 @@ import { idParamSchema } from '../validators/common.schemas';
 import {
   bookingCreateSchema,
   bookingRepeatSchema,
+  guestBookingSchema,
   bookingRescheduleSchema,
   reviewSchema,
   myBookingsQuerySchema,
@@ -14,6 +15,7 @@ import {
 import {
   cancelBooking,
   createBooking,
+  createGuestBooking,
   getBooking,
   getCalendarFile,
   getSchedule,
@@ -35,6 +37,8 @@ router.get('/schedule', requireShopOwner, validate({ query: scheduleQuerySchema 
 
 // customers book for themselves
 router.post('/', requireShopCustomer, validate({ body: bookingCreateSchema }), createBooking);
+// the owner books for someone on the phone or at the door, who needs no account
+router.post('/guest', requireShopOwner, validate({ body: guestBookingSchema }), createGuestBooking);
 
 // the service layer checks the booking belongs to the customer (or the user is the owner)
 router.get('/:id', validate({ params: idParamSchema }), getBooking);

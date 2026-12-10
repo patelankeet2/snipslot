@@ -5,12 +5,13 @@ import type { ServiceRepository } from '../repositories/ServiceRepository';
 import type { BarberRepository } from '../repositories/BarberRepository';
 import type { TimeOffRepository } from '../repositories/TimeOffRepository';
 import type { DepositService } from './DepositService';
-import type { BookingDoc } from '../models/Booking';
+import type { BookingDoc, IGuest } from '../models/Booking';
 import type { ShopDoc } from '../models/Shop';
 import type {
   BookingCreateInput,
   BookingRepeatInput,
   BookingRescheduleInput,
+  GuestBookingInput,
   ReviewInput,
 } from '../validators/booking.schemas';
 import { database } from '../config/db';
@@ -140,7 +141,7 @@ export class BookingService {
   // ---------- customer actions ----------
 
   async create(shop: ShopDoc, customerId: string, input: BookingCreateInput) {
-    const { detailed, payment } = await this.book(shop, customerId, input, true);
+    const { detailed, payment } = await this.book(shop, { customerId }, input, true);
     // with a deposit, the booking is only announced once it has been paid
     if (payment) {
       return { booking: detailed, checkoutUrl: await this.deposits.startCheckout(detailed) };
@@ -168,7 +169,7 @@ export class BookingService {
       try {
         const { detailed } = await this.book(
           shop,
-          actor.id,
+          { customerId: actor.id },
           {
             serviceId: String(original.service),
             barberId: String(original.barber),
@@ -187,10 +188,11 @@ export class BookingService {
     return { made, skipped };
   }
 
-  // Claims the time and writes the booking. Shared by a new booking and its repeats.
+  // Claims the time and writes the booking. Shared by a new booking, its repeats and
+  // bookings the owner makes for someone without an account.
   private async book(
     shop: ShopDoc,
-    customerId: string,
+    who: { customerId: string } | { guest: IGuest },
     input: BookingCreateInput,
     withDeposit: boolean,
   ) {
@@ -204,7 +206,7 @@ export class BookingService {
     const payment = withDeposit
       ? await this.deposits.newPayment(shop, service.price, start)
       : undefined;
-    if (payment) await this.deposits.assertMayHold(customerId);
+    if (payment && 'customerId' in who) await this.deposits.assertMayHold(who.customerId);
 
     const booking = await this.writeWithBarberHeld(barber.id, start, end, async (session) => {
       if (!(await this.services.lockForBooking(service.id, session))) {
@@ -212,7 +214,9 @@ export class BookingService {
       }
       return this.bookings.createInSession(
         {
-          customer: new Types.ObjectId(customerId),
+          ...('customerId' in who
+            ? { customer: new Types.ObjectId(who.customerId) }
+            : { guest: who.guest }),
           barber: barber._id,
           service: service._id,
           shopId: shop._id,
@@ -341,6 +345,16 @@ export class BookingService {
 
   // ---------- owner actions ----------
 
+  // Someone rang or walked in. Same checks as any booking, so the time is really free,
+  // but no deposit: the owner is right there, or will see them soon.
+  async createForGuest(shop: ShopDoc, input: GuestBookingInput) {
+    const { name, phone, email, ...booking } = input;
+    const { detailed } = await this.book(shop, { guest: { name, phone, email } }, booking, false);
+    // the owner made it, so only the guest hears about it (by email, if they gave one)
+    bookingEvents.emit('booking.created', toEventData(detailed, 'owner'));
+    return detailed;
+  }
+
   async getSchedule(shop: ShopDoc, date?: string) {
     const day = date ?? todayIn(shop.timezone);
     const { start, end } = dayRange(day, shop.timezone);
@@ -380,7 +394,7 @@ export class BookingService {
   private async findOwned(shop: ShopDoc, id: string, actor: Actor) {
     const booking = await this.bookings.findById(id);
     if (!booking || !inShop(booking, shop)) throw AppError.notFound('Booking not found');
-    if (!actor.owner && booking.customer.toString() !== actor.id) {
+    if (!actor.owner && booking.customer?.toString() !== actor.id) {
       throw AppError.forbidden('This booking belongs to someone else');
     }
     return booking;

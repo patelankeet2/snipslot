@@ -36,9 +36,18 @@ export interface IReview {
   commentPrivate?: boolean;
 }
 
+// someone who rang or walked in: the owner booked for them, they have no account
+export interface IGuest {
+  name: string;
+  phone?: string;
+  email?: string;
+}
+
 export interface IBooking {
   shopId?: Types.ObjectId;
-  customer: Types.ObjectId;
+  // a booking is either for a customer with an account or for a guest, never both
+  customer?: Types.ObjectId;
+  guest?: IGuest;
   barber: Types.ObjectId;
   service: Types.ObjectId;
   start: Date;
@@ -62,7 +71,17 @@ const bookingSchema = new Schema<IBooking>(
   {
     // which shop this belongs to; optional until the live data has been moved
     shopId: { type: Schema.Types.ObjectId, ref: 'Shop' },
-    customer: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    customer: { type: Schema.Types.ObjectId, ref: 'User' },
+    guest: {
+      type: new Schema<IGuest>(
+        {
+          name: { type: String, required: true, trim: true, maxlength: 60 },
+          phone: { type: String, trim: true, maxlength: 20 },
+          email: { type: String, trim: true, lowercase: true, maxlength: 254 },
+        },
+        { _id: false },
+      ),
+    },
     barber: { type: Schema.Types.ObjectId, ref: 'Barber', required: true },
     service: { type: Schema.Types.ObjectId, ref: 'Service', required: true },
     start: { type: Date, required: true },
@@ -144,6 +163,12 @@ bookingSchema.index({ shopId: 1, 'review.createdAt': -1 });
 bookingSchema.index({ start: 1, status: 1 });
 // reminder job looks for upcoming bookings that have not been reminded yet
 bookingSchema.index({ status: 1, reminderSent: 1, start: 1 });
+
+bookingSchema.pre('validate', function () {
+  if (!this.customer === !this.guest?.name) {
+    this.invalidate('customer', 'A booking needs either a customer or a guest name');
+  }
+});
 
 // A booking always belongs to its barber's shop: filled in when missing, refused when different
 bookingSchema.pre('validate', async function () {

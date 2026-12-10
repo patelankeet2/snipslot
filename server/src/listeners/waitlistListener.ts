@@ -6,9 +6,12 @@ import { safely } from './safely';
 export function registerWaitlistListener(waitlist: WaitlistService) {
   bookingEvents.on(
     'booking.created',
-    safely('booking.created', (data) =>
-      waitlist.stopWaiting(data.shopId, data.customerId, data.barberId, data.start),
-    ),
+    safely('booking.created', async (data) => {
+      // a guest booked by the owner was never on the waitlist
+      if (data.customerId) {
+        await waitlist.stopWaiting(data.shopId, data.customerId, data.barberId, data.start);
+      }
+    }),
   );
   bookingEvents.on(
     'booking.cancelled',
@@ -25,7 +28,9 @@ export function registerWaitlistListener(waitlist: WaitlistService) {
   bookingEvents.on(
     'booking.rescheduled',
     safely('booking.rescheduled', async (data) => {
-      await waitlist.stopWaiting(data.shopId, data.customerId, data.barberId, data.start);
+      if (data.customerId) {
+        await waitlist.stopWaiting(data.shopId, data.customerId, data.barberId, data.start);
+      }
       await waitlist.timeFreed(
         data.shopId,
         data.previousBarberId,
