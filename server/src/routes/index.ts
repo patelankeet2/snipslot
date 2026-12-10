@@ -12,6 +12,7 @@ import waitlistRoutes from './waitlist.routes';
 import statsRoutes from './stats.routes';
 import uploadRoutes from './upload.routes';
 import reviewRoutes from './review.routes';
+import clientErrorRoutes from './clientError.routes';
 import { apiLimiter } from '../middleware/rateLimit';
 import { requireAuth } from '../middleware/auth';
 import { loadShop } from '../middleware/shop';
@@ -39,6 +40,8 @@ router.use('/health', healthRoutes);
 router.use('/jobs', jobRoutes);
 
 router.use(apiLimiter);
+// crash reports from the app, before any sign in
+router.use('/client-errors', clientErrorRoutes);
 // about the person, not a shop
 router.use('/auth', authRoutes);
 router.use('/push', pushRoutes);
