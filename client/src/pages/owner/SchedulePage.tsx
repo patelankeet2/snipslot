@@ -23,7 +23,9 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
   no_show: 'No-show',
 };
 
-export default function SchedulePage() {
+// The owner's day across all barbers. With `staff`, a barber's own day: they mark their
+// visits, but adding, cancelling and the customer card stay with the owner.
+export default function SchedulePage({ staff = false }: { staff?: boolean }) {
   const today = todayInShop();
   const [date, setDate] = useState(today);
   const { notify } = useToast();
@@ -78,7 +80,12 @@ export default function SchedulePage() {
 
   return (
     <section className="page">
-      <PageHeader title="Schedule" subtitle="Appointments across all barbers for the day." />
+      <PageHeader
+        title={staff ? 'My day' : 'Schedule'}
+        subtitle={
+          staff ? 'Your appointments for the day.' : 'Appointments across all barbers for the day.'
+        }
+      />
 
       <div className="day-nav card">
         <button
@@ -116,12 +123,14 @@ export default function SchedulePage() {
         )}
       </div>
 
-      <div className="schedule-actions">
-        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={16} /> Add booking
-        </button>
-        <span className="muted small">For someone who rang or walked in</span>
-      </div>
+      {!staff && (
+        <div className="schedule-actions">
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={16} /> Add booking
+          </button>
+          <span className="muted small">For someone who rang or walked in</span>
+        </div>
+      )}
 
       <div className="stats">
         <div className="stat">
@@ -145,7 +154,11 @@ export default function SchedulePage() {
         <EmptyState
           icon="calendar"
           title="Nothing booked"
-          text="No appointments on this day yet. Online bookings appear here, and you can add one for someone who rang or walked in."
+          text={
+            staff
+              ? 'No appointments with you on this day yet.'
+              : 'No appointments on this day yet. Online bookings appear here, and you can add one for someone who rang or walked in.'
+          }
         />
       )}
 
@@ -161,14 +174,18 @@ export default function SchedulePage() {
               <div className="booking-info">
                 <div className="item-title">
                   <h2>
-                    <button
-                      type="button"
-                      className="customer-link"
-                      onClick={() => setViewing(b)}
-                      aria-label={`About ${bookingName(b)}: visits and note`}
-                    >
-                      {bookingName(b)}
-                    </button>
+                    {staff ? (
+                      bookingName(b)
+                    ) : (
+                      <button
+                        type="button"
+                        className="customer-link"
+                        onClick={() => setViewing(b)}
+                        aria-label={`About ${bookingName(b)}: visits and note`}
+                      >
+                        {bookingName(b)}
+                      </button>
+                    )}
                   </h2>
                   <span className={`badge status-badge-${b.status}`}>{STATUS_LABEL[b.status]}</span>
                   {b.guest && <span className="badge">Phone or walk in</span>}
@@ -195,7 +212,7 @@ export default function SchedulePage() {
               {b.payment?.status === 'pending' && b.status === 'booked' && (
                 <span className="badge status-badge-no_show">Awaiting deposit</span>
               )}
-              {b.status === 'booked' && upcoming(b) && (
+              {!staff && b.status === 'booked' && upcoming(b) && (
                 <div className="item-actions">
                   <button
                     type="button"

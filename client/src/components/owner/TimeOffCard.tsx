@@ -9,8 +9,14 @@ import { timeOffLabel } from '../../utils/timeOff';
 import { bookingName } from '../../utils/bookingName';
 import type { Barber, Booking } from '../../types';
 
+interface Props {
+  barbers: Barber[];
+  // a barber who signs in manages only their own time off
+  self?: { id: string; name: string };
+}
+
 // Holidays, sick days and days the shop is closed. Customers just see no times then.
-export function TimeOffCard({ barbers }: { barbers: Barber[] }) {
+export function TimeOffCard({ barbers, self }: Props) {
   const { slug } = useParams();
   const list = useLoader(() => timeOffApi.list());
   const { notify } = useToast();
@@ -35,7 +41,8 @@ export function TimeOffCard({ barbers }: { barbers: Barber[] }) {
       const input: TimeOffInput = {
         from,
         to,
-        ...(who && { barberId: who }),
+        // the server puts a barber's own time off on them
+        ...(!self && who && { barberId: who }),
         ...(partDay && fromTime && { fromTime }),
         ...(partDay && toTime && { toTime }),
         ...(reason.trim() && { reason: reason.trim() }),
@@ -66,10 +73,11 @@ export function TimeOffCard({ barbers }: { barbers: Barber[] }) {
 
   return (
     <section className="card form time-off">
-      <h2 className="section-title">Time off and closed days</h2>
+      <h2 className="section-title">{self ? 'Your time off' : 'Time off and closed days'}</h2>
       <p className="muted">
-        A barber away, or the whole shop closed for a holiday. No times are offered then. Bookings
-        you already have stay until you move or cancel them.
+        {self
+          ? 'A holiday, a sick day or an afternoon off. Customers are not offered times with you then. Days the whole shop is closed are set by the owner.'
+          : 'A barber away, or the whole shop closed for a holiday. No times are offered then. Bookings you already have stay until you move or cancel them.'}
       </p>
 
       {list.data && list.data.length > 0 && (
@@ -80,14 +88,16 @@ export function TimeOffCard({ barbers }: { barbers: Barber[] }) {
                 <strong>{t.barber ? t.barber.name : 'Whole shop'}</strong> · {timeOffLabel(t)}
                 {t.reason && <span className="muted"> · {t.reason}</span>}
               </span>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => remove(t.id)}
-                aria-label={`Remove time off: ${t.barber ? t.barber.name : 'whole shop'}, ${timeOffLabel(t)}`}
-              >
-                Remove
-              </button>
+              {(!self || t.barber?.id === self.id) && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => remove(t.id)}
+                  aria-label={`Remove time off: ${t.barber ? t.barber.name : 'whole shop'}, ${timeOffLabel(t)}`}
+                >
+                  Remove
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -95,11 +105,18 @@ export function TimeOffCard({ barbers }: { barbers: Barber[] }) {
 
       {clashes.length > 0 && (
         <div className="notice" role="status">
-          <p>
-            {clashes.length === 1 ? 'This booking is' : 'These bookings are'} inside the time off.
-            Move or cancel {clashes.length === 1 ? 'it' : 'them'} on the{' '}
-            <Link to={`/s/${slug}/owner/today`}>Schedule</Link>, and the customer will be told.
-          </p>
+          {self ? (
+            <p>
+              {clashes.length === 1 ? 'This appointment is' : 'These appointments are'} inside your
+              time off. Ask the owner to move or cancel {clashes.length === 1 ? 'it' : 'them'}.
+            </p>
+          ) : (
+            <p>
+              {clashes.length === 1 ? 'This booking is' : 'These bookings are'} inside the time off.
+              Move or cancel {clashes.length === 1 ? 'it' : 'them'} on the{' '}
+              <Link to={`/s/${slug}/owner/today`}>Schedule</Link>, and the customer will be told.
+            </p>
+          )}
           <ul className="repeat-list">
             {clashes.map((b) => (
               <li key={b.id}>
@@ -112,17 +129,19 @@ export function TimeOffCard({ barbers }: { barbers: Barber[] }) {
       )}
 
       <form onSubmit={save} noValidate>
-        <div className="field">
-          <label htmlFor="off-who">Who</label>
-          <select id="off-who" value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="">Whole shop (closed)</option>
-            {barbers.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {!self && (
+          <div className="field">
+            <label htmlFor="off-who">Who</label>
+            <select id="off-who" value={who} onChange={(e) => setWho(e.target.value)}>
+              <option value="">Whole shop (closed)</option>
+              {barbers.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="field-row">
           <div className="field">
             <label htmlFor="off-from">First day</label>
@@ -177,7 +196,11 @@ export function TimeOffCard({ barbers }: { barbers: Barber[] }) {
           </div>
         )}
         <div className="field">
-          <label htmlFor="off-reason">Reason (optional, only you see it)</label>
+          <label htmlFor="off-reason">
+            {self
+              ? 'Reason (optional, only you and the owner see it)'
+              : 'Reason (optional, only you see it)'}
+          </label>
           <input
             id="off-reason"
             maxLength={100}

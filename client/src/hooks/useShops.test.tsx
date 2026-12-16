@@ -15,6 +15,7 @@ function shopsWith(value: Partial<ShopsValue>) {
   const full: ShopsValue = {
     shops: [],
     owned: [],
+    staff: [],
     emailEnabled: false,
     isAdmin: false,
     loading: false,
@@ -57,5 +58,14 @@ describe('useShops', () => {
     const value = shopsWith({ shops: [shop('main')], owned: [shop('north', 'pending')] });
     expect(value.nameOf('north')).toBe('Shop north');
     expect(value.several).toBe(false);
+  });
+
+  it('leads a barber who signs in to their own day', () => {
+    const shops = shopsWith({
+      staff: [{ ...shop('north'), barberId: 'b1', barberName: 'Jordan' }],
+    });
+    expect(shops.staffPath('today')).toBe('/s/north/staff/today');
+    expect(shops.staffIn('north')?.barberName).toBe('Jordan');
+    expect(shops.staffIn('south')).toBeUndefined();
   });
 });

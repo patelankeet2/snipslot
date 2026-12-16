@@ -6,9 +6,11 @@ import { Spinner } from '../components/Spinner';
 // "/" sends each role to its main screen in the right shop
 export default function HomeRedirect() {
   const { user } = useAuth();
-  const { loading, bookPath, ownerPath } = useShops();
+  const { loading, bookPath, ownerPath, staffPath, staff } = useShops();
   if (loading) return <Spinner label="Finding your shop" />;
-  return <Navigate to={user?.role === 'owner' ? ownerPath('today') : bookPath} replace />;
+  if (user?.role === 'owner') return <Navigate to={ownerPath('today')} replace />;
+  // a barber who signs in starts on their own day
+  return <Navigate to={staff.length ? staffPath('today') : bookPath} replace />;
 }
 
 // The addresses from before there were several shops: /book and /owner/<page>

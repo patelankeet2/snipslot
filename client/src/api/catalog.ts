@@ -37,7 +37,22 @@ export const servicesApi = {
   remove: (id: string) => api.delete<{ archived: boolean }>(shopPath(`/services/${id}`)),
 };
 
+export interface BarberLogin {
+  barberId: string;
+  email: string;
+  // false while the invite waits for them to sign in
+  linked: boolean;
+}
+
 export const barbersApi = {
+  // who can sign in as which barber, owner only
+  logins: () =>
+    api.get<{ logins: BarberLogin[] }>(shopPath('/barbers/logins')).then((r) => r.logins),
+  invite: (id: string, email: string) =>
+    api
+      .put<{ login: BarberLogin }>(shopPath(`/barbers/${id}/login`), { email })
+      .then((r) => r.login),
+  removeLogin: (id: string) => api.delete<void>(shopPath(`/barbers/${id}/login`)),
   list: (everything = false, shop?: string) =>
     api
       .get<{ barbers: Barber[] }>(shopPath(`/barbers${all(everything)}`, shop))

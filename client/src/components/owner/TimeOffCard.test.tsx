@@ -18,13 +18,16 @@ const christmas: TimeOff = {
   reason: 'Christmas Day',
 };
 
-function show(list: TimeOff[] = []) {
+function show(list: TimeOff[] = [], self?: { id: string; name: string }) {
   vi.spyOn(timeOffApi, 'list').mockResolvedValue(list);
   render(
     <ToastProvider>
       <MemoryRouter initialEntries={['/s/north/owner/barbers']}>
         <Routes>
-          <Route path="/s/:slug/owner/barbers" element={<TimeOffCard barbers={[jordan]} />} />
+          <Route
+            path="/s/:slug/owner/barbers"
+            element={<TimeOffCard barbers={self ? [] : [jordan]} self={self} />}
+          />
         </Routes>
       </MemoryRouter>
     </ToastProvider>,
@@ -70,5 +73,20 @@ describe('TimeOffCard', () => {
       'href',
       '/s/north/owner/today',
     );
+  });
+
+  it('lets a barber add only their own time off, and keep the shop closing', async () => {
+    const own: TimeOff = { ...christmas, id: 't2', barber: { id: 'j1', name: 'Jordan' } };
+    const add = vi.spyOn(timeOffApi, 'add').mockResolvedValue({ timeOff: own, clashes: [] });
+    show([christmas, own], { id: 'j1', name: 'Jordan' });
+
+    expect(await screen.findByRole('heading', { name: 'Your time off' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Who')).not.toBeInTheDocument();
+    // the shop closing is the owner's to remove
+    expect(screen.queryByRole('button', { name: /Remove time off: whole shop/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Remove time off: Jordan/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add time off' }));
+    expect(add.mock.calls[0][0]).not.toHaveProperty('barberId');
   });
 });

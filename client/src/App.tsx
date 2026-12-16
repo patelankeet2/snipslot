@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { ShopsProvider } from './context/ShopsContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { OwnerArea, StaffRoute } from './components/StaffRoute';
 import { Layout } from './components/Layout';
 import { ShopScope } from './components/ShopScope';
 import { SyncManager } from './components/SyncManager';
@@ -23,6 +24,8 @@ const DashboardPage = lazy(() => import('./pages/owner/DashboardPage'));
 const ServicesPage = lazy(() => import('./pages/owner/ServicesPage'));
 const BarbersPage = lazy(() => import('./pages/owner/BarbersPage'));
 const ReviewsPage = lazy(() => import('./pages/owner/ReviewsPage'));
+const StaffDayPage = lazy(() => import('./pages/staff/StaffDayPage'));
+const StaffTimeOffPage = lazy(() => import('./pages/staff/StaffTimeOffPage'));
 
 export default function App() {
   return (
@@ -55,12 +58,17 @@ export default function App() {
                 <Route path="s/:slug" element={<ShopScope />}>
                   <Route index element={<OldBookAddress />} />
                   <Route path="book" element={<BookPage />} />
-                  <Route path="owner" element={<ProtectedRoute roles={['owner']} />}>
+                  <Route path="owner" element={<OwnerArea />}>
                     <Route path="today" element={<SchedulePage />} />
                     <Route path="dashboard" element={<DashboardPage />} />
                     <Route path="services" element={<ServicesPage />} />
                     <Route path="barbers" element={<BarbersPage />} />
                     <Route path="reviews" element={<ReviewsPage />} />
+                  </Route>
+                  {/* a barber who signs in: their own day and time off */}
+                  <Route path="staff" element={<StaffRoute />}>
+                    <Route path="today" element={<StaffDayPage />} />
+                    <Route path="time-off" element={<StaffTimeOffPage />} />
                   </Route>
                 </Route>
 

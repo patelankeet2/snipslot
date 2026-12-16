@@ -16,11 +16,20 @@ interface NavItem {
 // Each role only sees the screens it can actually use
 const nav = (
   role: Role,
-  { bookPath, ownerPath, shops }: ReturnType<typeof useShops>,
+  { bookPath, ownerPath, staffPath, staffIn, staff, shops }: ReturnType<typeof useShops>,
   slug?: string,
-): NavItem[] =>
-  ({
+): NavItem[] => {
+  // a barber who signs in also gets their own day, in the shop on screen or their first
+  const staffSlug = staffIn(slug) ? slug : staff[0]?.slug;
+  const barber: NavItem[] = staffSlug
+    ? [
+        { to: staffPath('today', staffSlug), label: 'My day', icon: 'clock' },
+        { to: staffPath('time-off', staffSlug), label: 'Time off', icon: 'calendar' },
+      ]
+    : [];
+  return {
     customer: [
+      ...barber,
       // the shop on screen, otherwise the one chosen last time
       {
         to: shops.some((s) => s.slug === slug) ? `/s/${slug}/book` : bookPath,
@@ -38,7 +47,8 @@ const nav = (
       { to: ownerPath('barbers', slug), label: 'Barbers', icon: 'users' as IconName },
       { to: '/profile', label: 'Profile', icon: 'user' as IconName },
     ],
-  })[role];
+  }[role];
+};
 
 export function Layout() {
   const { user } = useAuth();

@@ -9,6 +9,7 @@ export interface ShopsValue extends ShopDirectory {
 export const EMPTY_SHOPS: ShopDirectory = {
   shops: [],
   owned: [],
+  staff: [],
   emailEnabled: false,
   isAdmin: false,
 };

@@ -4,8 +4,15 @@ import type { ShopSummary } from '../types';
 export interface ShopDirectory {
   shops: ShopSummary[]; // open for bookings
   owned: ShopSummary[]; // run by the signed in person, open or not
+  // shops where they are a barber who signs in to see their own day
+  staff: StaffShop[];
   emailEnabled: boolean;
   isAdmin: boolean;
+}
+
+export interface StaffShop extends ShopSummary {
+  barberId: string;
+  barberName: string;
 }
 
 export interface AdminShop extends ShopSummary {
