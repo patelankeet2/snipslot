@@ -20,14 +20,24 @@ export class TimeOffService {
     private readonly waitlist: Pick<WaitlistService, 'timeFreed'>,
   ) {}
 
-  list(shop: ShopDoc) {
-    return this.timeOff.upcoming(shop._id);
+  // a barber who signs in (staffBarberId) sees their own time off and the shop's closed days
+  async list(shop: ShopDoc, staffBarberId?: string) {
+    const all = await this.timeOff.upcoming(shop._id);
+    if (!staffBarberId) return all;
+    return all.filter((t) => !t.barber || barberIdOf(t.barber) === staffBarberId);
   }
 
   // Saves the time off and lists the bookings already inside it, so the owner can
   // move or cancel them. They are not cancelled here: the owner decides, and the
   // customers hear about it the usual way.
-  async add(shop: ShopDoc, input: TimeOffCreateInput, now = new Date()) {
+  async add(shop: ShopDoc, input: TimeOffCreateInput, now = new Date(), staffBarberId?: string) {
+    // a barber adds time off for themselves only, never for the whole shop
+    if (staffBarberId) {
+      if (input.barberId && input.barberId !== staffBarberId) {
+        throw AppError.forbidden('You can only add your own time off');
+      }
+      input = { ...input, barberId: staffBarberId };
+    }
     if (input.barberId) {
       const barber = await this.barbers.findById(input.barberId);
       if (!barber || !inShop(barber, shop)) throw AppError.notFound('Barber not found');
@@ -61,7 +71,13 @@ export class TimeOffService {
   }
 
   // The times are free again, so people waiting for those days are told
-  async remove(shop: ShopDoc, id: string, now = new Date()) {
+  async remove(shop: ShopDoc, id: string, now = new Date(), staffBarberId?: string) {
+    if (staffBarberId) {
+      const entry = await this.timeOff.findById(id);
+      if (entry && (!entry.barber || String(entry.barber) !== staffBarberId)) {
+        throw AppError.forbidden('Only the shop owner can remove this');
+      }
+    }
     const removed = await this.timeOff.removeInShop(shop._id, id);
     if (!removed) throw AppError.notFound('Time off not found');
 
@@ -88,4 +104,9 @@ export class TimeOffService {
     }
     await Promise.all(tells);
   }
+}
+
+// the barber may be filled in with a name or still be a plain id
+function barberIdOf(barber: unknown) {
+  return String((barber as { _id?: unknown })._id ?? barber);
 }

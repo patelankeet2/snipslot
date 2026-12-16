@@ -81,6 +81,18 @@ export class EmailFactory {
     return this.layout(subject, message, name, button);
   }
 
+  // a barber invited to sign in; they may have no account yet, so no profile link
+  staffInvite(name: string, shopName: string, email: string) {
+    return this.layout(
+      `${shopName} added you on SnipSlot`,
+      `You can now see your appointments and add your own time off. Sign in with Google as ${email} and your day is under My day.`,
+      name,
+      { text: 'Sign in', path: '/login' },
+      undefined,
+      `You get this because the owner of ${shopName} added your email address.`,
+    );
+  }
+
   waitlist(name: string, subject: string, message: string, path: string): EmailContent {
     return this.layout(subject, message, name, { text: 'Book now', path });
   }

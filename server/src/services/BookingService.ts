@@ -365,16 +365,25 @@ export class BookingService {
     return detailed;
   }
 
-  async getSchedule(shop: ShopDoc, date?: string) {
+  // a barber who signs in (staffBarberId) gets their own chair only
+  async getSchedule(shop: ShopDoc, date?: string, staffBarberId?: string) {
     const day = date ?? todayIn(shop.timezone);
     const { start, end } = dayRange(day, shop.timezone);
-    const bookings = await this.bookings.findForDay(shop._id, start, end);
+    const bookings = await this.bookings.findForDay(shop._id, start, end, staffBarberId);
     return { date: day, timezone: shop.timezone, bookings };
   }
 
-  async updateStatus(shop: ShopDoc, id: string, status: 'completed' | 'no_show') {
+  async updateStatus(
+    shop: ShopDoc,
+    id: string,
+    status: 'completed' | 'no_show',
+    staffBarberId?: string,
+  ) {
     const booking = await this.bookings.findById(id);
     if (!booking || !inShop(booking, shop)) throw AppError.notFound('Booking not found');
+    if (staffBarberId && String(booking.barber) !== staffBarberId) {
+      throw AppError.forbidden("This is another barber's appointment");
+    }
 
     if (booking.status !== 'booked') {
       throw AppError.conflict(`This booking is already ${booking.status.replace('_', ' ')}`);

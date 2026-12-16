@@ -11,14 +11,21 @@ export function registerNotificationListener(
   emails: EmailService,
   shops: ShopLookup,
 ) {
-  // the owner hears about every change a customer makes
+  // The owner hears about every change a customer makes, and a barber who signs in about
+  // every change in their own chair, also one the owner made
   for (const event of ['booking.created', 'booking.rescheduled', 'booking.cancelled'] as const) {
     bookingEvents.on(
       event,
       safely(event, async (data) => {
-        if (data.actorRole === 'owner') return; // the owner knows, they did it
         const shop = await shops.info(data.shopId);
-        await push.sendToOwners(data.shopId, factory.create(event, data, shop));
+        const previous = 'previousBarberId' in data ? [String(data.previousBarberId)] : [];
+        await push.sendToTeam(
+          data.shopId,
+          [...new Set([data.barberId, ...previous])],
+          factory.create(event, data, shop),
+          // the owner knows, they did it
+          { owners: data.actorRole !== 'owner' },
+        );
       }),
     );
   }

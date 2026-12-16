@@ -34,11 +34,8 @@ export class EmailService {
     return this.sendTo(user.email, user.name, write);
   }
 
-  private async sendTo(
-    email: string | undefined,
-    name: string,
-    write: (name: string) => EmailContent,
-  ) {
+  // someone who may have no account yet, eg a barber who was just invited
+  async sendTo(email: string | undefined, name: string, write: (name: string) => EmailContent) {
     if (!this.sender || !email) return false;
     const content = write(name);
     await this.sender.send({ ...content, to: { email, name } });

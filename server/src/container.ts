@@ -30,12 +30,13 @@ import { TimeOffService } from './services/TimeOffService';
 import { CustomerNoteRepository } from './repositories/CustomerNoteRepository';
 import { CustomerService } from './services/CustomerService';
 import { AccountService } from './services/AccountService';
+import { StaffService } from './services/StaffService';
 
 // Composition root: every service gets its dependencies here, in one place.
 // Controllers import from this file instead of creating things themselves.
 const userRepository = new UserRepository();
 const serviceRepository = new ServiceRepository();
-const barberRepository = new BarberRepository();
+export const barberRepository = new BarberRepository();
 export const shopRepository = new ShopRepository();
 export const bookingRepository = new BookingRepository();
 
@@ -44,6 +45,7 @@ export const authService = new AuthService(
   new GoogleTokenVerifier(env.GOOGLE_CLIENT_ID),
   env.ownerEmails,
   shopRepository,
+  barberRepository,
 );
 export const mediaService = new MediaService();
 export const catalogService = new CatalogService(
@@ -67,7 +69,11 @@ export const bookingService = new BookingService(
 
 // push notifications and the reminder job
 const pushSubscriptionRepository = new PushSubscriptionRepository();
-export const pushService = new PushService(pushSubscriptionRepository, shopRepository);
+export const pushService = new PushService(
+  pushSubscriptionRepository,
+  shopRepository,
+  barberRepository,
+);
 export const notificationFactory = new NotificationFactory();
 export const emailFactory = new EmailFactory(env.appUrl);
 export const emailService = new EmailService(
@@ -94,6 +100,12 @@ export const timeOffService = new TimeOffService(
 );
 const customerNoteRepository = new CustomerNoteRepository();
 export const customerService = new CustomerService(bookingRepository, customerNoteRepository);
+export const staffService = new StaffService(
+  barberRepository,
+  userRepository,
+  emailService,
+  emailFactory,
+);
 export const accountService = new AccountService(
   userRepository,
   bookingRepository,
@@ -102,6 +114,7 @@ export const accountService = new AccountService(
   customerNoteRepository,
   shopRepository,
   bookingService,
+  barberRepository,
 );
 export const shopService = new ShopService(
   shopRepository,

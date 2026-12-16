@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { FIRST_SHOP_SLUG } from '../models/Shop';
-import { shopRepository } from '../container';
+import { barberRepository, shopRepository } from '../container';
 import { AppError } from '../utils/AppError';
 
 // Finds the shop the request is about: /api/shops/<slug>/... or, for the addresses the app
@@ -33,5 +33,15 @@ export const requireShopOwner: RequestHandler = (req, _res, next) => {
 // The shop's own owners do not book appointments in it
 export const requireShopCustomer: RequestHandler = (req, _res, next) => {
   if (req.isShopOwner) return next(AppError.forbidden('This is only available to customers'));
+  next();
+};
+
+// The owner, or a barber of THIS shop who signs in. A barber only gets their own day:
+// what they may see and change is narrowed further in the services, by staffBarberId.
+export const requireShopStaff: RequestHandler = async (req, _res, next) => {
+  if (req.isShopOwner) return next();
+  const barber = await barberRepository.staffBarber(req.shop!._id, req.user!.id);
+  if (!barber) return next(AppError.forbidden('Only the shop owner can do this'));
+  req.staffBarberId = barber.id;
   next();
 };

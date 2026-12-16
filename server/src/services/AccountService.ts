@@ -1,3 +1,4 @@
+import type { BarberRepository } from '../repositories/BarberRepository';
 import type { BookingRepository } from '../repositories/BookingRepository';
 import type { CustomerNoteRepository } from '../repositories/CustomerNoteRepository';
 import type { PushSubscriptionRepository } from '../repositories/PushSubscriptionRepository';
@@ -22,16 +23,18 @@ export class AccountService {
     private readonly notes: CustomerNoteRepository,
     private readonly shops: ShopRepository,
     private readonly bookingService: BookingService,
+    private readonly barbers: BarberRepository,
   ) {}
 
   async export(userId: string) {
     const user = await this.userOrGone(userId);
-    const [bookings, waitlist, devices, notes, owned] = await Promise.all([
+    const [bookings, waitlist, devices, notes, owned, staffOf] = await Promise.all([
       this.bookings.allAbout(userId, user.email),
       this.waitlist.allFor(userId),
       this.devices.devicesOf(userId),
       this.notes.allAbout(userId, user.email),
       this.shops.ownedBy(userId),
+      this.barbers.staffOf(userId),
     ]);
 
     return {
@@ -80,6 +83,7 @@ export class AccountService {
         updatedAt: n.updatedAt,
       })),
       shopsYouRun: owned.map((s) => s.name),
+      barberAt: staffOf.map((b) => ({ shop: nameOf(b.shopId), as: b.name })),
     };
   }
 
@@ -119,6 +123,7 @@ export class AccountService {
       this.waitlist.removeAllFor(userId),
       this.devices.removeAllFor(userId),
       this.notes.removeAllAbout(userId, user.email),
+      this.barbers.forgetAccount(userId),
     ]);
     await this.users.deleteById(userId);
     logger.info('Account deleted');

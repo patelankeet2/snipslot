@@ -77,14 +77,19 @@ export async function cancelBooking(req: Request, res: Response) {
 
 export async function getSchedule(req: Request, res: Response) {
   const date = typeof req.query.date === 'string' ? req.query.date : undefined;
-  const schedule = await bookingService.getSchedule(req.shop!, date);
+  const schedule = await bookingService.getSchedule(req.shop!, date, req.staffBarberId);
   // the owner's note on each person, so "the usual" is right there on the day
   const notes = await customerService.notesFor(req.shop!, schedule.bookings);
   res.json({ ...schedule, notes });
 }
 
 export async function updateBookingStatus(req: Request, res: Response) {
-  const booking = await bookingService.updateStatus(req.shop!, id(req), req.body.status);
+  const booking = await bookingService.updateStatus(
+    req.shop!,
+    id(req),
+    req.body.status,
+    req.staffBarberId,
+  );
   res.json({ booking });
 }
 

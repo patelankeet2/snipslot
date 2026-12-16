@@ -14,6 +14,8 @@ declare global {
       // set by loadShop: the shop this request is about, and whether the user runs it
       shop?: ShopDoc;
       isShopOwner?: boolean;
+      // set by requireShopStaff when a barber signs in: the barber they are in this shop
+      staffBarberId?: string;
     }
   }
 }

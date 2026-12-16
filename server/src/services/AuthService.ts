@@ -1,5 +1,6 @@
 import type { UserRepository } from '../repositories/UserRepository';
 import type { ShopRepository } from '../repositories/ShopRepository';
+import type { BarberRepository } from '../repositories/BarberRepository';
 import type { TokenVerifier } from './GoogleTokenVerifier';
 import type { Role, UserDoc } from '../models/User';
 import type { Types } from 'mongoose';
@@ -12,6 +13,7 @@ export class AuthService {
     private readonly verifier: TokenVerifier,
     private readonly ownerEmails: string[],
     private readonly shops: ShopRepository,
+    private readonly barbers?: BarberRepository,
   ) {}
 
   // People on the owner list in .env run the first shop, as before there were several.
@@ -34,6 +36,8 @@ export class AuthService {
     }
     user.set({ role: await this.roleFor(user._id, profile.email), lastLoginAt: new Date() });
     await user.save();
+    // a barber the owner invited by this email can now see their day
+    await this.barbers?.linkInvites(user._id, user.email);
 
     const token = signSessionToken({ sub: user.id, role: user.role });
     return { user, token };

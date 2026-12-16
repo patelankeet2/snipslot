@@ -26,3 +26,8 @@ export const barberUpdateSchema = z
   .refine((data) => Object.keys(data).length > 0, 'Nothing to update');
 
 export type BarberInput = z.infer<typeof barberCreateSchema>;
+
+// the Google account email the barber will sign in with
+export const barberLoginSchema = z.object({
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email')),
+});

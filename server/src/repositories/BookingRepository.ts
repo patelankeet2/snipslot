@@ -315,9 +315,14 @@ export class BookingRepository extends BaseRepository<IBooking> {
   }
 
   // every booking that starts inside the window, with names filled in for display
-  findForDay(shopId: Types.ObjectId, from: Date, to: Date) {
+  findForDay(shopId: Types.ObjectId, from: Date, to: Date, barberId?: string) {
     return this.model
-      .find({ shopId, start: { $gte: from, $lt: to }, 'payment.status': { $ne: 'expired' } })
+      .find({
+        shopId,
+        ...(barberId && { barber: new Types.ObjectId(barberId) }),
+        start: { $gte: from, $lt: to },
+        'payment.status': { $ne: 'expired' },
+      })
       .sort({ start: 1 })
       .populate('customer', 'name email picture')
       .populate('barber', 'name')

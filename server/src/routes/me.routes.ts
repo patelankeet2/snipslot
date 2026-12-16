@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { myBookingsQuerySchema } from '../validators/booking.schemas';
 import {
+  barberRepository,
   bookingRepository,
   emailService,
   shopRepository,
@@ -31,10 +32,11 @@ const withShop = (doc: HydratedDocument<{ shopId?: unknown }>) => {
 
 // the shops people can book at, the ones they run, and what the platform has set up
 router.get('/shops', requireAuth, async (req, res) => {
-  const [open, owned, ratings] = await Promise.all([
+  const [open, owned, ratings, staffOf] = await Promise.all([
     shopRepository.findActive(),
     shopRepository.ownedBy(req.user!.id),
     bookingRepository.shopRatings(),
+    barberRepository.staffOf(req.user!.id),
   ]);
   const short = (s: Shop & { status: string }) => ({
     slug: s.slug,
@@ -46,6 +48,13 @@ router.get('/shops', requireAuth, async (req, res) => {
   res.json({
     shops: open.map(short),
     owned: owned.map(short),
+    // shops where they cut hair and sign in to see their own day
+    staff: staffOf.flatMap((b) => {
+      const shop = b.shopId as unknown as Shop | null;
+      return shop?.status === 'active'
+        ? [{ ...short(shop), barberId: b.id, barberName: b.name }]
+        : [];
+    }),
     emailEnabled: emailService.enabled,
     isAdmin: shopService.isAdmin(req.user!.email),
   });

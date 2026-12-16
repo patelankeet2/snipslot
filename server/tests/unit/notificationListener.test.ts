@@ -26,11 +26,11 @@ const data: BookingEventData = {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('notification listener (observer)', () => {
-  const push = { sendToOwners: vi.fn(), sendToUser: vi.fn() };
+  const push = { sendToTeam: vi.fn(), sendToUser: vi.fn() };
   const emails = { notifyCustomer: vi.fn() };
 
   beforeEach(() => {
-    push.sendToOwners.mockReset().mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
+    push.sendToTeam.mockReset().mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
     push.sendToUser.mockReset().mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
     emails.notifyCustomer.mockReset().mockResolvedValue(true);
     shops.info.mockReset().mockResolvedValue(shop);
@@ -47,9 +47,11 @@ describe('notification listener (observer)', () => {
   it('tells the owner when a customer books', async () => {
     bookingEvents.emit('booking.created', data);
     await settle();
-    expect(push.sendToOwners).toHaveBeenCalledWith(
+    expect(push.sendToTeam).toHaveBeenCalledWith(
       's1',
+      ['j1'],
       expect.objectContaining({ title: 'New booking', url: '/s/north/owner/today' }),
+      { owners: true },
     );
     expect(shops.info).toHaveBeenCalledWith('s1');
   });
@@ -58,20 +60,21 @@ describe('notification listener (observer)', () => {
     bookingEvents.emit('booking.rescheduled', {
       ...data,
       previousStart: new Date(),
-      previousBarberId: 'j1',
+      previousBarberId: 'm1',
     });
     bookingEvents.emit('booking.cancelled', data);
     await settle();
-    expect(push.sendToOwners.mock.calls.map(([shop, p]) => `${shop} ${p.title}`)).toEqual([
-      's1 Booking moved',
-      's1 Booking cancelled',
-    ]);
+    expect(
+      push.sendToTeam.mock.calls.map(([shop, barbers, p]) => `${shop} ${barbers} ${p.title}`),
+    ).toEqual(['s1 j1,m1 Booking moved', 's1 j1 Booking cancelled']);
   });
 
-  it('does not notify the owner about changes the owner made', async () => {
+  it('tells only the barber, not the owner, about changes the owner made', async () => {
     bookingEvents.emit('booking.cancelled', { ...data, actorRole: 'owner' });
     await settle();
-    expect(push.sendToOwners).not.toHaveBeenCalled();
+    expect(push.sendToTeam).toHaveBeenCalledWith('s1', ['j1'], expect.anything(), {
+      owners: false,
+    });
   });
 
   it('sends the reminder to the customer, not the owner', async () => {
@@ -81,7 +84,7 @@ describe('notification listener (observer)', () => {
       'c1',
       expect.objectContaining({ title: 'See you soon' }),
     );
-    expect(push.sendToOwners).not.toHaveBeenCalled();
+    expect(push.sendToTeam).not.toHaveBeenCalled();
     // push worked, so no email as well
     expect(emails.notifyCustomer).not.toHaveBeenCalled();
   });
@@ -100,7 +103,7 @@ describe('notification listener (observer)', () => {
   });
 
   it('never lets a push failure break the booking that caused it', async () => {
-    push.sendToOwners.mockRejectedValue(new Error('push service down'));
+    push.sendToTeam.mockRejectedValue(new Error('push service down'));
     expect(() => bookingEvents.emit('booking.created', data)).not.toThrow();
     await settle(); // the error is caught and logged inside the listener
   });

@@ -11,6 +11,10 @@ export interface IBarber {
   active: boolean;
   // raised inside every booking transaction, see BarberRepository.lockForBooking
   bookingLock?: number;
+  // the barber's own sign in: the email the owner invited, and the account once they use it.
+  // Never sent to customers, so both are left out unless asked for.
+  inviteEmail?: string;
+  account?: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,9 +32,15 @@ const barberSchema = new Schema<IBarber>(
     },
     active: { type: Boolean, default: true },
     bookingLock: { type: Number, select: false },
+    inviteEmail: { type: String, trim: true, lowercase: true, maxlength: 254, select: false },
+    account: { type: Schema.Types.ObjectId, ref: 'User', select: false },
   },
   { timestamps: true, toJSON: jsonOptions },
 );
+
+// a signed in person's barbers, and an invite found by email
+barberSchema.index({ account: 1 }, { sparse: true });
+barberSchema.index({ inviteEmail: 1 }, { sparse: true });
 
 export type BarberDoc = HydratedDocument<IBarber>;
 export const BarberModel = model<IBarber>('Barber', barberSchema);

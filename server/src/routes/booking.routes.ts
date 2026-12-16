@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireShopOwner, requireShopCustomer } from '../middleware/shop';
+import { requireShopOwner, requireShopCustomer, requireShopStaff } from '../middleware/shop';
 import { validate } from '../middleware/validate';
 import { idParamSchema } from '../validators/common.schemas';
 import {
@@ -33,7 +33,7 @@ const router = Router();
 
 // fixed paths first, otherwise "/:id" would swallow "mine" and "schedule"
 router.get('/mine', validate({ query: myBookingsQuerySchema }), myBookings);
-router.get('/schedule', requireShopOwner, validate({ query: scheduleQuerySchema }), getSchedule);
+router.get('/schedule', requireShopStaff, validate({ query: scheduleQuerySchema }), getSchedule);
 
 // customers book for themselves
 router.post('/', requireShopCustomer, validate({ body: bookingCreateSchema }), createBooking);
@@ -79,7 +79,7 @@ router.delete(
 
 router.patch(
   '/:id/status',
-  requireShopOwner,
+  requireShopStaff,
   validate({ params: idParamSchema, body: statusUpdateSchema }),
   updateBookingStatus,
 );

@@ -2,6 +2,7 @@ import type { WebPushError } from 'web-push';
 import { webpush } from '../config/push';
 import type { PushSubscriptionRepository } from '../repositories/PushSubscriptionRepository';
 import type { ShopRepository } from '../repositories/ShopRepository';
+import type { BarberRepository } from '../repositories/BarberRepository';
 import type { PushPayload } from '../notifications/NotificationFactory';
 import type { PushSubscriptionInput } from '../validators/push.schemas';
 import { logger } from '../utils/logger';
@@ -16,6 +17,7 @@ export class PushService {
   constructor(
     private readonly subscriptions: PushSubscriptionRepository,
     private readonly shops: ShopRepository,
+    private readonly barbers?: BarberRepository,
   ) {}
 
   // One user can have several devices, each with its own endpoint.
@@ -35,6 +37,22 @@ export class PushService {
   // only the owners of the shop the booking is in, never those of other shops
   async sendToOwners(shopId: string, payload: PushPayload) {
     return this.sendToUsers(await this.shops.ownerIds(shopId), payload);
+  }
+
+  // The barbers who sign in hear about bookings in their own chair; the owners too,
+  // unless they made the change themselves. Each person once, however many roles.
+  async sendToTeam(
+    shopId: string,
+    barberIds: string[],
+    payload: PushPayload,
+    { owners }: { owners: boolean },
+  ) {
+    const [ownerIds, barberAccounts] = await Promise.all([
+      owners ? this.shops.ownerIds(shopId) : [],
+      this.barbers?.accountsOf(barberIds) ?? [],
+    ]);
+    const everyone = [...new Set([...ownerIds.map(String), ...barberAccounts])];
+    return this.sendToUsers(everyone, payload);
   }
 
   private async sendToUsers(userIds: string[], payload: PushPayload): Promise<SendResult> {
