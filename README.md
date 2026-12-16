@@ -13,11 +13,12 @@ SnipSlot is a barber and salon booking Progressive Web App for several shops. Cu
 - Reminders by push or email, a waitlist for full days, and reviews after a visit.
 - Download all their data, or delete their account.
 
-**Shop owners**
+**Shop owners and barbers**
 - A day schedule with phone and walk in bookings, cancelling, and marking visits completed or no show.
 - Each customer's visits, no shows and spend, with a private note that shows on their bookings.
 - Services, barbers with photos, opening hours, time off and closed days, deposits and the time zone.
 - A dashboard of revenue, no shows, busy hours and top services, and replies to reviews.
+- Barbers sign in to their own day and time off, without the owner's takings or settings.
 
 **Running it**
 - Installable PWA with an offline copy of upcoming bookings.
@@ -141,14 +142,16 @@ All routes are under `/api`. Signed in requests use the `snipslot_session` httpO
 | POST, PUT, DELETE | `/barbers`, `/barbers/:id` | owner |
 | GET | `/settings` | signed in |
 | PUT | `/settings/hours`, `/settings/deposit`, `/settings/timezone` | owner |
-| GET | `/bookings/schedule?date=YYYY-MM-DD` | owner |
-| PATCH | `/bookings/:id/status` | owner |
+| GET | `/bookings/schedule?date=YYYY-MM-DD` | owner, or a barber for their own chair |
+| PATCH | `/bookings/:id/status` | owner, or a barber for their own appointments |
 | POST | `/bookings/guest` `{ serviceId, barberId, start, name, phone?, email?, notes? }` | owner (someone who rang or walked in) |
 | DELETE | `/bookings/:id` | the customer who made it, or the owner |
 | GET | `/customers/by-booking/:id` | owner (visits, no shows, spend and note of the person behind a booking) |
 | PUT | `/customers/by-booking/:id/note` `{ text }` | owner (an empty text removes the note) |
-| GET, POST | `/time-off` | owner |
-| DELETE | `/time-off/:id` | owner |
+| GET, POST | `/time-off` | owner, or a barber for their own |
+| DELETE | `/time-off/:id` | owner, or a barber for their own |
+| GET | `/barbers/logins` | owner (which barbers can sign in) |
+| PUT, DELETE | `/barbers/:id/login` `{ email }` | owner (invite a barber by their Google email, or take it away) |
 | POST | `/bookings/:id/repeat` `{ everyWeeks, times }` | the customer who made the booking |
 
 ## Postman
@@ -217,6 +220,14 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 - No times are offered inside it, and a booking sent straight to the API for such a time is refused by the same free slot check as always. A day with nobody working shows as closed, so customers are not offered the waitlist for it.
 - Bookings already inside new time off are not cancelled by themselves. The owner gets a list and moves or cancels them on the Schedule, and the customer hears about it the usual way.
 - Removing time off makes the times free again and tells anyone on the waitlist for those days.
+
+## Barbers who sign in
+
+- On the Barbers page the owner gives a barber the Google email they sign in with. If that account already exists it is linked at once, otherwise the first time they sign in. They get an email saying so.
+- A barber who signs in gets My day (only their own appointments, which they mark completed or no show) and Time off (their own, plus the shop's closed days, which only the owner can change). They see the owner's note on a customer, as they are the one cutting.
+- They cannot add or cancel bookings, open a customer's history, or see takings, reviews, settings or other barbers' days. The API checks this on every request (`requireShopStaff`), not only the screens, and being a barber in one shop gives nothing in another.
+- Barbers get a push for bookings made, moved or cancelled in their own chair, also when the owner made the change. A barber who follows an owner link from a notification lands on My day.
+- Taking the sign in away, or archiving the barber, ends their access straight away. Outside their own shop they are a customer like anyone else.
 
 ## Phone bookings and walk ins
 
