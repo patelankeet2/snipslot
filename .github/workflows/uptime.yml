@@ -30,23 +30,48 @@ jobs:
             echo "state=skip" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # a sleeping free instance can take a minute to wake up
+          # a sleeping free instance can take a minute to wake up. Each try notes what came
+          # back (the code, how long it took, the start of the answer) so an outage can be
+          # explained later without signing in to read the log.
           check() {
-            curl --fail --silent --show-error --max-time 90 "$API_URL/api/health" | grep -q '"status":"ok"'
+            set +e
+            meta=$(curl --silent --show-error --max-time 90 -o body.txt \
+              -w '%{http_code} %{time_total}' "$API_URL/api/health" 2> curl-error.txt)
+            code=$?
+            set -e
+            read -r status seconds <<< "$meta"
+            if [ "$code" -eq 0 ] && [ "$status" = "200" ] && grep -q '"status":"ok"' body.txt; then
+              return 0
+            fi
+            if [ "${status:-000}" = "000" ]; then
+              reason="no answer (curl exit $code: $(tr '\r\n' '  ' < curl-error.txt)) after ${seconds:-?}s"
+            else
+              reason="HTTP $status after ${seconds}s: $(head -c 160 body.txt | tr '\r\n' '  ')"
+            fi
+            echo "::warning title=Health check failed::$reason"
+            return 1
           }
           if check; then
             echo "state=up" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          first="$reason"
           echo "First check failed, trying again in 5 minutes"
           sleep 300
-          if check; then echo "state=up"; else echo "state=down"; fi >> "$GITHUB_OUTPUT"
+          if check; then
+            echo "state=up" >> "$GITHUB_OUTPUT"
+          else
+            echo "state=down" >> "$GITHUB_OUTPUT"
+            # the issue says what went wrong both times
+            { echo "reason<<END"; echo "First: $first"; echo "Second: $reason"; echo "END"; } >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Open or close the alerts
         if: steps.health.outputs.state != 'skip'
         uses: actions/github-script@v8
         env:
           STATE: ${{ steps.health.outputs.state }}
+          REASON: ${{ steps.health.outputs.reason }}
         with:
           script: |
             const repo = context.repo;
@@ -81,6 +106,7 @@ jobs:
               process.env.STATE === 'down',
               'The live API is not answering',
               `The health check failed twice, 5 minutes apart, at ${now}.\n\n` +
+                `What came back:\n\n\`\`\`\n${process.env.REASON || 'unknown'}\n\`\`\`\n\n` +
                 `Check the Render dashboard and its logs. Details: ${run}\n\n` +
                 'This issue closes itself when the API answers again.',
               'The API is answering again',

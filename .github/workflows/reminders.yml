@@ -2,6 +2,8 @@ name: Appointment reminders
 
 # Fallback only. GitHub delays and skips scheduled runs (this one has been hours apart),
 # so the timer inside the API is the main trigger and an uptime monitor keeps it awake.
+# When the API cannot be reached this only leaves a warning: the uptime check already
+# opens one issue per outage, so there is no need for an email every few hours as well.
 on:
   schedule:
     - cron: '*/10 * * * *'
@@ -22,5 +24,28 @@ jobs:
             exit 0
           fi
           # the first call may wake the API up, so allow time and retry once
-          curl --fail-with-body --silent --show-error --max-time 90 --retry 1 --retry-delay 20 \
-            -X POST -H "x-cron-secret: $CRON_SECRET" "$API_URL/api/jobs/reminders"
+          set +e
+          meta=$(curl --silent --show-error --max-time 90 --retry 1 --retry-delay 20 \
+            -o body.txt -w '%{http_code} %{time_total}' \
+            -X POST -H "x-cron-secret: $CRON_SECRET" "$API_URL/api/jobs/reminders" 2> curl-error.txt)
+          code=$?
+          set -e
+          read -r status seconds <<< "$meta"
+          # the start of the answer, on one line, says who answered: our API, Render or a proxy
+          snippet=$(head -c 160 body.txt 2>/dev/null | tr '\r\n' '  ')
+
+          if [ "$code" -eq 0 ] && [ "${status:-0}" -ge 200 ] && [ "$status" -lt 300 ]; then
+            echo "Reminder job ran in ${seconds}s: $snippet"
+            exit 0
+          fi
+          if [ "${status:-0}" = "401" ]; then
+            # a wrong secret will not fix itself, so this one does fail
+            echo "::error title=Reminder secret refused::The API answered 401. CRON_SECRET in GitHub does not match the one on Render."
+            exit 1
+          fi
+          if [ "${status:-000}" = "000" ]; then
+            reason="no answer (curl exit $code: $(tr '\r\n' '  ' < curl-error.txt)) after ${seconds:-?}s"
+          else
+            reason="HTTP $status after ${seconds}s: $snippet"
+          fi
+          echo "::warning title=API not reachable for reminders::$reason"
