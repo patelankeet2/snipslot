@@ -72,6 +72,8 @@ export interface ShopSettings {
   reminderLeadMin: number;
   openingHours: OpeningHours[];
   depositAmount?: number;
+  // every Nth visit free; every 0 means the card is paused
+  loyalty?: { every: number; since: string };
   // false when the shop has not set up payments
   paymentsEnabled?: boolean;
 }
@@ -104,6 +106,8 @@ export interface Booking {
   end: string;
   status: BookingStatus;
   priceAtBooking: number;
+  // the free visit of a full loyalty card
+  loyaltyFree?: boolean;
   notes?: string;
   review?: { rating: number; comment?: string; createdAt?: string; updatedAt?: string };
   payment?: Payment;
@@ -129,6 +133,19 @@ export interface CustomerHistory {
   }[];
   note: string | null;
 }
+
+// a customer's loyalty card at one shop
+export type LoyaltyCard =
+  | { enabled: false }
+  | {
+      enabled: true;
+      every: number;
+      stamps: number;
+      // the next booking here is free
+      freeNext: boolean;
+      // when the free visit is already booked
+      freeBooked: string | null;
+    };
 
 export interface WaitlistEntry {
   id: string;

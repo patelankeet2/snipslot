@@ -12,6 +12,7 @@ import { HoursEditor } from '../../components/owner/HoursEditor';
 import { TimezoneCard } from '../../components/owner/TimezoneCard';
 import { TimeOffCard } from '../../components/owner/TimeOffCard';
 import { StaffLoginsCard } from '../../components/owner/StaffLoginsCard';
+import { LoyaltySettingsCard } from '../../components/owner/LoyaltySettingsCard';
 import { barbersApi, settingsApi, type BarberInput } from '../../api/catalog';
 import { errorMessage } from '../../api/client';
 import { useLoader } from '../../hooks/useLoader';
@@ -161,6 +162,7 @@ export default function BarbersPage() {
         />
       )}
       {settings.data?.paymentsEnabled && <DepositCard initial={settings.data.depositAmount ?? 0} />}
+      {settings.data && <LoyaltySettingsCard initial={settings.data.loyalty?.every ?? 0} />}
       {settings.error && <p className="notice">{settings.error}</p>}
 
       <Modal

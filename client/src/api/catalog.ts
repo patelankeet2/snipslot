@@ -74,6 +74,9 @@ export const settingsApi = {
   // false when the platform has not set up an email provider
   emailEnabled: () =>
     api.get<{ emailEnabled?: boolean }>('/shops').then((r) => r.emailEnabled === true),
+  // every Nth visit free, 0 to pause the card
+  updateLoyalty: (every: number) =>
+    api.put<{ settings: ShopSettings }>(shopPath('/settings/loyalty'), { every }),
   updateTimezone: (timezone: string) =>
     api.put<{ settings: ShopSettings }>(shopPath('/settings/timezone'), { timezone }),
   updateHours: (openingHours: OpeningHours[]) =>

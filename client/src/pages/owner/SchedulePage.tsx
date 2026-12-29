@@ -189,6 +189,7 @@ export default function SchedulePage({ staff = false }: { staff?: boolean }) {
                   </h2>
                   <span className={`badge status-badge-${b.status}`}>{STATUS_LABEL[b.status]}</span>
                   {b.guest && <span className="badge">Phone or walk in</span>}
+                  {b.loyaltyFree && <span className="badge">Free visit</span>}
                 </div>
                 <p className="muted">
                   {b.service.name} with {b.barber.name} · {formatPrice(b.priceAtBooking)}

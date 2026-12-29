@@ -190,8 +190,14 @@ svg {
   align-items: center;
   gap: 10px;
   margin-right: auto;
+  /* lets the shop name shrink, so the profile picture always fits on a phone */
+  min-width: 0;
   color: var(--navy);
   text-decoration: none;
+}
+
+.brand > :not(.brand-shop) {
+  flex-shrink: 0;
 }
 
 .brand img {
@@ -378,6 +384,7 @@ svg {
    ========================================================== */
 .avatar-link {
   display: flex;
+  flex-shrink: 0;
   border-radius: 50%;
 }
 
@@ -2573,6 +2580,7 @@ svg {
 
 /* the shop on screen, next to the logo, when there is more than one */
 .brand-shop {
+  min-width: 0;
   max-width: 40vw;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2793,4 +2801,62 @@ svg {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   font: inherit;
+}
+
+/* loyalty card */
+.loyalty-cards {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.loyalty-card {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.loyalty-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stamp {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.stamp.is-filled {
+  background: var(--navy);
+  border-color: var(--navy);
+}
+
+.stamp.is-free {
+  width: auto;
+  padding: 0 8px;
+  border-radius: 14px;
+  border-style: dashed;
+  border-color: var(--navy);
 }

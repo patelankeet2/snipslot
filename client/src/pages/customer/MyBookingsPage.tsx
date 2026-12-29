@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { EmptyState } from '../../components/EmptyState';
+import { LoyaltyCards } from '../../components/booking/LoyaltyCards';
 import { Spinner } from '../../components/Spinner';
 import { Modal } from '../../components/Modal';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -187,6 +188,8 @@ export default function MyBookingsPage() {
         }
       />
 
+      <LoyaltyCards />
+
       <div className="tabs" role="tablist" aria-label="Bookings">
         {(['upcoming', 'past'] as Tab[]).map((t) => (
           <button
@@ -255,7 +258,8 @@ export default function MyBookingsPage() {
                 <p className="muted">
                   with {b.barber.name}
                   {several && b.shop && ` at ${b.shop.name}`} ·{' '}
-                  {formatDuration(b.service.durationMin)} · {formatPrice(b.priceAtBooking)}
+                  {formatDuration(b.service.durationMin)} ·{' '}
+                  {b.loyaltyFree ? 'Free with your loyalty card' : formatPrice(b.priceAtBooking)}
                 </p>
                 {depositText(b) && <p className="muted small">{depositText(b)}</p>}
                 {b.notes && <p className="booking-notes">“{b.notes}”</p>}

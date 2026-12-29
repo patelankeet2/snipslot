@@ -12,6 +12,8 @@ import { ReviewsPanel } from '../../components/booking/ReviewsPanel';
 import { RepeatForm } from '../../components/booking/RepeatForm';
 import { Modal } from '../../components/Modal';
 import { barbersApi, servicesApi, settingsApi } from '../../api/catalog';
+import { loyaltyApi } from '../../api/loyalty';
+import { LoyaltyStamps } from '../../components/booking/LoyaltyStamps';
 import { bookingsApi, type MyBooking, type Slot } from '../../api/bookings';
 import { ApiError, errorMessage } from '../../api/client';
 import { useLoader } from '../../hooks/useLoader';
@@ -37,6 +39,10 @@ export default function BookPage() {
   const catalog = useLoader(() =>
     Promise.all([servicesApi.list(), barbersApi.list(), settingsApi.get()]),
   );
+  // the customer's loyalty card here; a full one makes this booking free
+  const loyalty = useLoader(() => loyaltyApi.forShop().catch(() => null));
+  const card = loyalty.data?.enabled ? loyalty.data : null;
+  const free = Boolean(card?.freeNext);
   const { notify } = useToast();
   // "Book again" arrives with the service and barber of an earlier visit
   const [params] = useSearchParams();
@@ -101,7 +107,8 @@ export default function BookPage() {
     setStep(2);
   };
 
-  const deposit = service && slot ? depositFor(settings, service.price, slot.start) : 0;
+  // a free visit asks no deposit
+  const deposit = service && slot && !free ? depositFor(settings, service.price, slot.start) : 0;
 
   const book = async () => {
     if (!service || !barber || !slot) return;
@@ -234,6 +241,10 @@ export default function BookPage() {
           <span aria-hidden="true">★</span> {shopRating.average.toFixed(1)} from {shopRating.count}{' '}
           {shopRating.count === 1 ? 'review' : 'reviews'} · Read reviews
         </button>
+      )}
+
+      {card && (card.stamps > 0 || card.freeNext || card.freeBooked) && (
+        <LoyaltyStamps card={card} />
       )}
 
       <ol className="stepper" aria-label="Booking steps">
@@ -391,7 +402,15 @@ export default function BookPage() {
             </div>
             <div>
               <dt>Price</dt>
-              <dd className="price">{formatPrice(service.price)}</dd>
+              <dd className="price">
+                {free ? (
+                  <>
+                    Free <span className="muted small">with your loyalty card</span>
+                  </>
+                ) : (
+                  formatPrice(service.price)
+                )}
+              </dd>
             </div>
             {deposit > 0 && (
               <div>
