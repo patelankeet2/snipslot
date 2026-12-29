@@ -98,6 +98,9 @@ export async function bookingsOf(page: Page, scope: 'upcoming' | 'past') {
 
 export const addBookingToday = (page: Page, shop: Shop) =>
   control(page, shop, 'booking-today', shop.aroha);
+// Aroha has had a few completed visits with Jordan lately
+export const pastVisits = (page: Page, shop: Shop) =>
+  control(page, shop, 'past-visits', shop.aroha);
 // Jordan is booked out by Tane for two weeks
 export const fillUp = (page: Page, shop: Shop) => control(page, shop, 'fill-up', shop.tane);
 
