@@ -5,6 +5,7 @@ import type { ServiceRepository } from '../repositories/ServiceRepository';
 import type { BarberRepository } from '../repositories/BarberRepository';
 import type { TimeOffRepository } from '../repositories/TimeOffRepository';
 import type { DepositService } from './DepositService';
+import type { LoyaltyService } from './LoyaltyService';
 import type { BookingDoc, IGuest } from '../models/Booking';
 import type { ShopDoc } from '../models/Shop';
 import type {
@@ -45,6 +46,7 @@ export class BookingService {
     private readonly barbers: BarberRepository,
     private readonly deposits: DepositService,
     private readonly timeOff: TimeOffRepository,
+    private readonly loyalty?: LoyaltyService,
   ) {}
 
   // ---------- slots ----------
@@ -206,9 +208,15 @@ export class BookingService {
       input.start,
     );
 
-    const payment = withDeposit
-      ? await this.deposits.newPayment(shop, service.price, start)
-      : undefined;
+    // a full loyalty card makes this visit free, and a free visit needs no deposit
+    const cost =
+      'customerId' in who && this.loyalty
+        ? await this.loyalty.priceFor(shop, who.customerId, service.price)
+        : { price: service.price };
+    const payment =
+      withDeposit && cost.price > 0
+        ? await this.deposits.newPayment(shop, service.price, start)
+        : undefined;
     if ('customerId' in who) {
       if ((await this.bookings.countUpcoming(shop._id, who.customerId)) >= MAX_UPCOMING) {
         throw AppError.conflict(
@@ -232,7 +240,11 @@ export class BookingService {
           shopId: shop._id,
           start,
           end,
-          priceAtBooking: service.price,
+          priceAtBooking: cost.price,
+          ...('loyaltyFree' in cost && {
+            loyaltyFree: true,
+            loyaltyEvery: cost.loyaltyEvery,
+          }),
           notes: input.notes,
           payment,
         },

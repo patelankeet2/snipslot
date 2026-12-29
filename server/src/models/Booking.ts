@@ -64,6 +64,9 @@ export interface IBooking {
   status: BookingStatus;
   // copied at booking time so later price changes do not rewrite history
   priceAtBooking: number;
+  // the free visit of a full loyalty card, and how many visits that card needed
+  loyaltyFree?: boolean;
+  loyaltyEvery?: number;
   notes?: string;
   reminderSent: boolean;
   cancelledAt?: Date;
@@ -98,6 +101,8 @@ const bookingSchema = new Schema<IBooking>(
     end: { type: Date, required: true },
     status: { type: String, enum: BOOKING_STATUSES, default: 'booked' },
     priceAtBooking: { type: Number, required: true, min: 0 },
+    loyaltyFree: { type: Boolean },
+    loyaltyEvery: { type: Number, min: 2, max: 20 },
     notes: { type: String, trim: true, maxlength: 300 },
     reminderSent: { type: Boolean, default: false },
     cancelledAt: { type: Date },

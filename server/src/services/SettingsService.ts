@@ -16,6 +16,11 @@ export class SettingsService {
     return this.save(shop, { depositAmount });
   }
 
+  // the start date stays when the number changes or the card is paused, so stamps are kept
+  updateLoyalty(shop: ShopDoc, every: number) {
+    return this.save(shop, { loyalty: { every, since: shop.loyalty?.since ?? new Date() } });
+  }
+
   updateTimezone(shop: ShopDoc, timezone: string) {
     return this.save(shop, { timezone });
   }

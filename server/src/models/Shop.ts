@@ -30,6 +30,9 @@ export interface IShop {
   slotStepMin: number;
   reminderLeadMin: number;
   depositAmount: number;
+  // every Nth visit free; 0 is off. `since` is when it first started: only visits from then
+  // count, and turning it off and on again keeps the stamps people already have
+  loyalty?: { every: number; since: Date };
   openingHours: IOpeningHours[];
   createdAt: Date;
   updatedAt: Date;
@@ -51,6 +54,15 @@ const shopSchema = new Schema<IShop>(
     slotStepMin: { type: Number, default: 15, enum: [5, 10, 15, 20, 30] },
     reminderLeadMin: { type: Number, default: 60, min: 15, max: 1440 },
     depositAmount: { type: Number, default: 0, min: 0, max: 100 },
+    loyalty: {
+      type: new Schema(
+        {
+          every: { type: Number, required: true, min: 0, max: 20 },
+          since: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+    },
     openingHours: { type: [openingHoursSchema], default: [] },
   },
   { timestamps: true, toJSON: jsonOptions },

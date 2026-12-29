@@ -32,3 +32,11 @@ export const timezoneUpdateSchema = z.object({
 });
 
 export type HoursInput = z.infer<typeof hoursUpdateSchema>;
+
+// every Nth visit free, or 0 to turn the card off
+export const loyaltyUpdateSchema = z.object({
+  every: z
+    .number()
+    .int('A whole number of visits')
+    .refine((n) => n === 0 || (n >= 5 && n <= 20), 'Pick between 5 and 20 visits, or 0 for off'),
+});

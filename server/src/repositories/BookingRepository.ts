@@ -592,4 +592,44 @@ export class BookingRepository extends BaseRepository<IBooking> {
     await this.model.updateMany({ customer: new Types.ObjectId(userId) }, anonymous);
     await this.model.updateMany({ 'guest.key': email.toLowerCase() }, anonymous);
   }
+
+  // ---------- loyalty card ----------
+
+  // Visits completed since the card started: how many were paid, and what the free ones
+  // used up (each free visit took one card's worth of stamps, less the free one itself).
+  async loyaltyCounts(shopId: Types.ObjectId, customerId: string, since: Date) {
+    const [row] = await this.model.aggregate<{ paid: number; used: number }>([
+      {
+        $match: {
+          shopId,
+          customer: new Types.ObjectId(customerId),
+          status: 'completed',
+          start: { $gte: since },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          paid: { $sum: { $cond: [{ $eq: ['$loyaltyFree', true] }, 0, 1] } },
+          used: {
+            $sum: {
+              $cond: [{ $eq: ['$loyaltyFree', true] }, { $subtract: ['$loyaltyEvery', 1] }, 0],
+            },
+          },
+        },
+      },
+    ]);
+    return { paid: row?.paid ?? 0, used: row?.used ?? 0 };
+  }
+
+  // a free visit already booked and still to come, so a full card gives one at a time
+  findUpcomingFree(shopId: Types.ObjectId, customerId: string, now = new Date()) {
+    return this.model.findOne({
+      shopId,
+      customer: new Types.ObjectId(customerId),
+      loyaltyFree: true,
+      status: 'booked',
+      end: { $gt: now },
+    });
+  }
 }

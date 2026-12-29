@@ -15,6 +15,7 @@ import reviewRoutes from './review.routes';
 import clientErrorRoutes from './clientError.routes';
 import timeOffRoutes from './timeOff.routes';
 import customerRoutes from './customer.routes';
+import loyaltyRoutes from './loyalty.routes';
 import { apiLimiter } from '../middleware/rateLimit';
 import { requireAuth } from '../middleware/auth';
 import { loadShop } from '../middleware/shop';
@@ -34,6 +35,7 @@ const PER_SHOP = {
   '/reviews': reviewRoutes,
   '/time-off': timeOffRoutes,
   '/customers': customerRoutes,
+  '/loyalty': loyaltyRoutes,
 };
 
 // All API routes are mounted here under /api

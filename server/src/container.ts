@@ -31,6 +31,7 @@ import { CustomerNoteRepository } from './repositories/CustomerNoteRepository';
 import { CustomerService } from './services/CustomerService';
 import { AccountService } from './services/AccountService';
 import { StaffService } from './services/StaffService';
+import { LoyaltyService } from './services/LoyaltyService';
 
 // Composition root: every service gets its dependencies here, in one place.
 // Controllers import from this file instead of creating things themselves.
@@ -59,12 +60,14 @@ export const statsService = new StatsService(bookingRepository);
 export const depositService = new DepositService(bookingRepository, payments, env.appUrl);
 export const reviewService = new ReviewService(bookingRepository);
 const timeOffRepository = new TimeOffRepository();
+export const loyaltyService = new LoyaltyService(bookingRepository);
 export const bookingService = new BookingService(
   bookingRepository,
   serviceRepository,
   barberRepository,
   depositService,
   timeOffRepository,
+  loyaltyService,
 );
 
 // push notifications and the reminder job

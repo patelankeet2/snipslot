@@ -7,6 +7,7 @@ import {
   barberRepository,
   bookingRepository,
   emailService,
+  loyaltyService,
   shopRepository,
   shopService,
   waitlistRepository,
@@ -80,6 +81,21 @@ router.get(
 router.get('/me/waitlist', requireAuth, async (req, res) => {
   const entries = await waitlistRepository.findForCustomerEverywhere(req.user!.id);
   res.json({ entries: entries.map(withShop) });
+});
+
+// The loyalty cards someone has started, in every open shop that offers one
+router.get('/me/loyalty', requireAuth, async (req, res) => {
+  const shops = (await shopRepository.findActive()).filter((s) => (s.loyalty?.every ?? 0) > 0);
+  const cards = await Promise.all(
+    shops.map(async (shop) => ({
+      shop: { slug: shop.slug, name: shop.name },
+      ...(await loyaltyService.status(shop, req.user!.id)),
+    })),
+  );
+  // a card with nothing on it yet is not worth showing
+  res.json({
+    cards: cards.filter((c) => c.enabled && (c.stamps > 0 || c.freeNext || c.freeBooked)),
+  });
 });
 
 export default router;

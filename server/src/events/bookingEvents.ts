@@ -20,6 +20,8 @@ export interface BookingEventData {
   end: Date;
   updatedAt: Date;
   deposit?: { amount: number; status: IPayment['status'] };
+  // the free visit of a full loyalty card
+  free?: boolean;
   // who triggered it, so we do not notify people about their own actions
   actorRole: 'customer' | 'owner' | 'system';
 }

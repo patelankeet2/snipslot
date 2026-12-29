@@ -50,7 +50,7 @@ export class EmailFactory {
       case 'booking.created':
         return this.build(
           'Your booking is confirmed',
-          `${what}, ${at}.${depositNote(data)}`,
+          `${what}, ${at}.${data.free ? ' This visit is free with your loyalty card.' : ''}${depositNote(data)}`,
           data,
           shop,
           true,
