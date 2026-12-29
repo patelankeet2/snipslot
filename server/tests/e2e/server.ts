@@ -9,6 +9,8 @@ import { ShopModel } from '../../src/models/Shop';
 import { BarberModel } from '../../src/models/Barber';
 import { ServiceModel } from '../../src/models/Service';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db';
+import { createDemoShop } from '../../src/demo/demoShop';
+import { MembershipModel } from '../../src/models/Membership';
 import { createShop, createUser, seedShop } from '../helpers/factory';
 import { FakePayments } from '../helpers/fakePayments';
 import { payments } from '../../src/config/payments';
@@ -58,6 +60,51 @@ control.post('/booking-today', async (req, res) => {
     priceAtBooking: 45,
   });
   res.json({ id: booking.id });
+});
+
+// the sample shop, run by the owner, with Tane signing in as its barber Jordan and
+// Aroha a regular there, for the screenshots in the README
+control.post('/demo-shop', async (req, res) => {
+  await createDemoShop({ owners: [req.body.ownerId] });
+  const shop = await ShopModel.findOne({ slug: 'demo' });
+  await MembershipModel.deleteMany({ shopId: { $ne: shop!._id }, user: req.body.ownerId });
+  await BarberModel.updateOne(
+    { shopId: shop!._id, name: 'Jordan' },
+    { $set: { inviteEmail: req.body.barberEmail, account: req.body.barberId } },
+  );
+  // Aroha's own visits, so her loyalty card has stamps on it
+  const demoAroha = await UserModel.findOne({ googleId: 'demo:aroha' });
+  await BookingModel.updateMany(
+    { shopId: shop!._id, customer: demoAroha!._id },
+    { $set: { customer: req.body.customerId } },
+  );
+  res.json({ ok: true });
+});
+
+// a regular: completed visits on the last few days, after the loyalty card started
+control.post('/past-visits', async (req, res) => {
+  const today = DateTime.now().setZone('Pacific/Auckland').startOf('day').plus({ hours: 10 });
+  const count = Number(req.body.count ?? 4);
+  // the card only counts visits from when it started, so start it a month back
+  await ShopModel.updateMany(
+    { 'loyalty.every': { $gt: 0 } },
+    { $set: { 'loyalty.since': today.minus({ days: 30 }).toJSDate() } },
+  );
+  await BookingModel.create(
+    Array.from({ length: count }, (_, i) => ({
+      customer: req.body.customerId,
+      barber: req.body.jordanId,
+      service: req.body.fadeId,
+      start: today.minus({ days: i + 1 }).toJSDate(),
+      end: today
+        .minus({ days: i + 1 })
+        .plus({ minutes: 45 })
+        .toJSDate(),
+      priceAtBooking: 45,
+      status: 'completed' as const,
+    })),
+  );
+  res.json({ ok: true });
 });
 
 // book Jordan out for the next two weeks, so every day is full

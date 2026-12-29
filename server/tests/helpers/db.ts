@@ -7,7 +7,11 @@ let replSet: MongoMemoryReplSet | null = null;
 // A throwaway MongoDB that only lives for one test file.
 // A one node replica set, like Atlas, so behaviour matches production.
 export async function startTestDb() {
-  replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  replSet = await MongoMemoryReplSet.create({
+    replSet: { count: 1 },
+    // a busy machine can take longer than the default 10 seconds to start mongod
+    instanceOpts: [{ launchTimeout: 50_000 }],
+  });
   await database.connect(replSet.getUri(), 'snipslot-test', 1);
   // make sure the unique indexes (eg the double booking guard) exist before tests run
   await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes()));

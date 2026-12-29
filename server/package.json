@@ -18,6 +18,7 @@
     "migrate:shops": "tsx src/scripts/migrateShops.ts",
     "migrate:old-comments": "tsx src/scripts/privateOldComments.ts",
     "seed": "tsx src/scripts/seed.ts",
+    "seed:demo": "tsx src/scripts/seedDemo.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
