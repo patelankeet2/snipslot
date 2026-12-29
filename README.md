@@ -11,6 +11,7 @@ SnipSlot is a barber and salon booking Progressive Web App for several shops. Cu
 - Move or cancel, also offline: the change is sent once the connection is back.
 - Book the same time again, or every 1 to 8 weeks, and add visits to Google, Outlook or any calendar.
 - Reminders by push or email, a waitlist for full days, and reviews after a visit.
+- A loyalty card: every Nth visit free, with the stamps on My bookings.
 - Download all their data, or delete their account.
 
 **Shop owners and barbers**
@@ -23,6 +24,27 @@ SnipSlot is a barber and salon booking Progressive Web App for several shops. Cu
 **Running it**
 - Installable PWA with an offline copy of upcoming bookings.
 - Daily database backups to S3, an uptime check every 30 minutes, and crash reports from the app.
+
+## Screenshots
+
+From the sample shop on a phone. `docs/walkthrough.md` is a 20 minute guided tour of the live app, and `docs/report.md` explains how it was built and why.
+
+| Booking, with the loyalty card | My bookings | Owner's schedule | Owner's dashboard | Barber's own day |
+| --- | --- | --- | --- | --- |
+| <img src="docs/screenshots/customer-book.png" width="180" alt="Booking page of the sample shop, with reviews and a loyalty card on 4 of 5 stamps"> | <img src="docs/screenshots/customer-bookings.png" width="180" alt="My bookings with the loyalty card and an upcoming visit"> | <img src="docs/screenshots/owner-schedule.png" width="180" alt="The owner's schedule for a day, with an add booking button"> | <img src="docs/screenshots/owner-dashboard.png" width="180" alt="Dashboard with revenue, completed visits, no show rate and a revenue chart"> | <img src="docs/screenshots/barber-day.png" width="180" alt="A barber's own day with one appointment"> |
+
+The pictures are taken by `npx playwright test -c screenshots.config.ts` in `e2e/`, from the same sample data as the live demo.
+
+## Sample shop
+
+`npm run seed:demo` (in `server/`) builds a made up shop at `/s/demo`: three barbers, two months of visits with reviews and replies, free loyalty visits, the coming week's appointments, a phone booking, a customer note and a day off. It backs up the database first, only ever touches that shop and its sample customers (all at `@example.com`), and can be run again to refresh the dates.
+
+```bash
+npm run seed:demo -- --db snipslot_dev --owner you@example.com   # build it, and let you run it
+npm run seed:demo -- --db snipslot_dev --remove                  # take it away
+```
+
+A database that does not end in `_dev` also needs `--live`.
 
 ## Architecture
 
@@ -141,7 +163,8 @@ All routes are under `/api`. Signed in requests use the `snipslot_session` httpO
 | GET | `/barbers`, `/barbers/:id` | signed in |
 | POST, PUT, DELETE | `/barbers`, `/barbers/:id` | owner |
 | GET | `/settings` | signed in |
-| PUT | `/settings/hours`, `/settings/deposit`, `/settings/timezone` | owner |
+| PUT | `/settings/hours`, `/settings/deposit`, `/settings/timezone`, `/settings/loyalty` `{ every }` | owner |
+| GET | `/loyalty`, `/me/loyalty` | signed in (their own loyalty card here, or all of them) |
 | GET | `/bookings/schedule?date=YYYY-MM-DD` | owner, or a barber for their own chair |
 | PATCH | `/bookings/:id/status` | owner, or a barber for their own appointments |
 | POST | `/bookings/guest` `{ serviceId, barberId, start, name, phone?, email?, notes? }` | owner (someone who rang or walked in) |
@@ -220,6 +243,15 @@ Then in Chrome DevTools > Network choose "Offline" and reload.
 - No times are offered inside it, and a booking sent straight to the API for such a time is refused by the same free slot check as always. A day with nobody working shows as closed, so customers are not offered the waitlist for it.
 - Bookings already inside new time off are not cancelled by themselves. The owner gets a list and moves or cancels them on the Schedule, and the customer hears about it the usual way.
 - Removing time off makes the times free again and tells anyone on the waitlist for those days.
+
+## Loyalty card
+
+- On the Barbers page the owner turns on "every Nth visit free", for N from 5 to 20.
+- Each completed visit from that day on is a stamp. With N minus 1 stamps, the customer's next booking is free: the price is $0 and no deposit is asked. Once that visit is completed the card starts again.
+- Customers see their stamps on My bookings and on the booking page, and the confirmation says "Free with your loyalty card". The owner sees a Free visit badge on the Schedule.
+- Nothing is stored as a running count: the stamps are worked out from the bookings each time, so a free visit that is cancelled or missed simply leaves the reward there to use, and only one free visit can be booked at a time.
+- Each free booking remembers which N it was given under, so changing N later never takes stamps away. Pausing the card keeps everyone's stamps for when it comes back.
+- Revenue on the dashboard counts the free visit as $0, and it still counts as a completed appointment.
 
 ## Barbers who sign in
 
